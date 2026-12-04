@@ -191,6 +191,21 @@ v2 的做法：
 
 实测：`verify.sh --smoke` 在服务器上跑通（登录 200 + 七个接口全 200）。
 
+### 2026-12-04 · v1.7.0：加开一条 Cloudflare Workers 免费版线路
+
+正式站（自有服务器 + Docker）不动，另建一条**零月租**的公共访问线，给「不想开服务器、只想看片」的场景用。
+
+- **存储**：CF 上直接上 **D1**，不用上游推荐的 Upstash（多一个外部依赖、还要绑卡）。库名 `moontvplus`，14 个迁移跑完 25 张表；`014_add_latest_chapter_column` 在老库才是补列，新库 006 已建过，报 `duplicate column name` 属预期，可直接跳过。
+- **构建**：OpenNext（`BUILD_TARGET=cloudflare`）产出 `.open-next/worker.js`，CF 侧走「连接 Git 仓库 → 自动构建」，不在本地/云主机编译（Windows 上 pnpm 软链会 `EBADF`，OpenNext 官方也明说不完全兼容 Windows）。
+- **踩到的三个构建坑**（都已固化，不用再手调）：
+  1. 根目录填成 `/main` → `root directory not found`，必须填 `/`；
+  2. 部署命令光写 `wrangler deploy` → `sh: 1: wrangler: not found`，要 `npx --yes wrangler@latest deploy`；
+  3. wrangler 4 要求 Node `>=22.12`，构建变量 `NODE_VERSION` 必须给 `22`。
+- **致命坑：`NEXT_PUBLIC_STORAGE_TYPE` 必须在构建期内联。** 只加「运行时变量」没用——Next 在构建时就把 `NEXT_PUBLIC_*` 替换成字面量，取不到值就回落 `localstorage`。表现是：D1 里明明有数据、前端一条都不读；新看的进度只写进当前浏览器，换设备/换域名（`Worker备用域名` ↔ `workers.dev`）立刻清零。修法已写进代码：`next.config.js` 里 `isCloudflare` 时强制 `process.env.NEXT_PUBLIC_STORAGE_TYPE = 'd1'`（只对 CF 构建生效，不影响 Docker 站），`wrangler.toml` 的 `[vars]` 同步补一份供 SSR / API 路由运行时读取。
+- **数据迁移**：把正式站 kvrocks 的播放记录全量搬过去 —— 194 条、21 个账号（`站长账号` 40 条最多），生成 SQL 直接 `wrangler d1 execute --remote` 灌进 D1，`changes: 194` 校验通过。
+- **访问门禁**：站点无 `PASSWORD` 环境变量时只出「安全合规配置警告」页，运行时变量配好并重新部署后放行；后台 `/admin` 在存储类型非 `localstorage` 时才显示入口。
+- 站点：`xxx.workers.dev`、`Worker备用域名`。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
@@ -209,6 +224,7 @@ v2 的做法：
 | v1.6.4 | 2026-11-23 | `410b21e` | #85（11m40s） | 图片代理认新番剧镜像域名 `bgm.lat` / `api.bgm.lat`（上游换镜像后封面 Referer 会被豆瓣顶掉） |
 | v1.6.5 | 2026-11-23 | `33a0698` | #86（8m17s） | 换源按集号对齐、集数不够退最后一集并提示；源排序加「最近 6 小时成功过」加权 |
 | v1.6.6 | 2026-11-23 | `def4323` | #87（11m47s） | 搜索响应按源截断（1.03MB→302KB、536→120 条）；源健康分持久化到 kvrocks，重启不丢；弹幕请求失败 60 秒短路 |
+| v1.7.0 | 2026-12-04 | 见本节下方 git log | CF Git 构建 | 加开 Cloudflare Workers 免费版线路：D1 存储 + OpenNext + Git 自动构建；构建期强制注入 `NEXT_PUBLIC_STORAGE_TYPE=d1`（修掉播放记录只存本地浏览器、D1 数据读不到）；正式站 194 条观看记录迁入 D1 |
 
 ---
 

@@ -10,6 +10,13 @@ const isCloudflare = process.env.CF_PAGES === '1' || process.env.BUILD_TARGET ==
 const isEdgeOne = process.env.EDGEONE_PAGES === '1' || process.env.BUILD_TARGET === 'edgeone';
 const isEdgeBuild = isCloudflare || isEdgeOne;
 
+// CF 平台固定走 D1 存储。NEXT_PUBLIC_STORAGE_TYPE 必须在这一步就注入，
+// 否则 Next 构建期内联时取不到值，客户端组件会回落到 localstorage ——
+// 表现为「播放进度留不住 / 换设备换域名记录全丢」，且 D1 里的数据前端读不到。
+if (isCloudflare && !process.env.NEXT_PUBLIC_STORAGE_TYPE) {
+  process.env.NEXT_PUBLIC_STORAGE_TYPE = 'd1';
+}
+
 const optimizedPackageImports = [
   '@dnd-kit/core',
   '@dnd-kit/modifiers',
