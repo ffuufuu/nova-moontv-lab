@@ -11603,7 +11603,7 @@ const SiteConfigComponent = ({
     DanmakuSourceType: 'builtin',
     DanmakuApiBase: 'https://mtvpls-danmu.netlify.app/87654321',
     DanmakuApiToken: '87654321',
-    DanmakuAutoLoadDefault: true,
+    DanmakuAutoLoadDefault: false,
     TMDBApiKey: '',
     TMDBProxy: '',
     TMDBReverseProxy: '',

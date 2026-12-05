@@ -319,7 +319,7 @@ async function getInitConfig(
           ? 'http://localhost:9321'
           : BUILTIN_DANMAKU_API_BASE),
       DanmakuApiToken: process.env.DANMAKU_API_TOKEN || '87654321',
-      DanmakuAutoLoadDefault: true,
+      DanmakuAutoLoadDefault: false,
       // TMDB配置
       TMDBApiKey: process.env.TMDB_API_KEY || '',
       TMDBProxy: process.env.TMDB_PROXY || '',
@@ -563,7 +563,7 @@ export function configSelfCheck(adminConfig: AdminConfig): AdminConfig {
       DanmakuSourceType: 'builtin',
       DanmakuApiBase: BUILTIN_DANMAKU_API_BASE,
       DanmakuApiToken: '87654321',
-      DanmakuAutoLoadDefault: true,
+      DanmakuAutoLoadDefault: false,
       TMDBImageBaseUrl: DEFAULT_TMDB_IMAGE_BASE_URL,
       PansouApiUrl: '',
       PansouUsername: '',
@@ -599,7 +599,7 @@ export function configSelfCheck(adminConfig: AdminConfig): AdminConfig {
     adminConfig.SiteConfig.DanmakuApiToken = '87654321';
   }
   if (adminConfig.SiteConfig.DanmakuAutoLoadDefault === undefined) {
-    adminConfig.SiteConfig.DanmakuAutoLoadDefault = true;
+    adminConfig.SiteConfig.DanmakuAutoLoadDefault = false;
   }
   if (adminConfig.SiteConfig.LiveChartProxy === undefined) {
     adminConfig.SiteConfig.LiveChartProxy = process.env.LIVECHART_PROXY || '';
