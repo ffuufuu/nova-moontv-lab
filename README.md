@@ -153,75 +153,18 @@ printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose
 
 ### 方式二：Cloudflare Workers + D1（备用）
 
-免费版就能跑，不需要服务器。整站打成一个 Worker（`@opennextjs/cloudflare`），静态资源走 Assets，数据存 D1。
+免费版就能跑，不需要服务器。整站打成一个 Worker，静态资源走 Assets，数据存 D1。
 
-**构建产物体积**：9.5 MiB 未压缩 / 2.37 MiB gzip，229 个静态文件。Cloudflare 已取消压缩体积限制，只看未压缩 64 MiB 上限，全套餐一致 —— 免费版放得下。
+六步上线，完整流程见 **[docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)**（建库、Token 权限、Secrets、建表、报错对照、验收清单都在里面）。
 
-#### 前置条件
+1. D1 → Create database，名字默认 `moontvplus`
+2. 仓库 Settings → Secrets and variables → Actions，填 6 个：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`USERNAME`、`PASSWORD`、`NEXT_PUBLIC_STORAGE_TYPE=d1`、`D1_DATABASE_ID`
+3. Actions → `Deploy to Cloudflare` → Run workflow
+4. Worker → Settings → Domains & Routes，绑自定义域名
 
-1. Cloudflare 账号（免费版即可）
-2. 一个 D1 数据库（免费额度：每天 10 万请求、每次调用 10ms CPU）
-3. 仓库已 fork 到自己的 GitHub
-
-#### GitHub Secrets
-
-仓库 → Settings → Secrets and variables → Actions，至少配这 6 个：
-
-| Secret | 说明 | 示例 |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | API Token，模板选 **Edit Cloudflare Workers** | `xxxxx` |
-| `CLOUDFLARE_ACCOUNT_ID` | 账户 ID（Dashboard 右侧） | `abc123...` |
-| `USERNAME` | 站长账号 | `admin` |
-| `PASSWORD` | 站长密码 | `your_password` |
-| `NEXT_PUBLIC_STORAGE_TYPE` | 固定填 `d1` | `d1` |
-| `D1_DATABASE_ID` | D1 概览页的 Database ID | `xxxx-xxxx` |
-
-> ⚠️ `D1_DATABASE_ID` **必须放 Secrets，不能放 Variables** —— 工作流读的是 `secrets.D1_DATABASE_ID`，放错位置会直接 `exit 1`。
-
-#### 部署步骤
-
-1. **建库**：D1 → Create database，名字随意（工作流按 `wrangler.toml` 里的 `database_name` 读取，默认 `moontvplus`）
-2. **填 Secrets**：上表 6 个
-3. **建表**：在 D1 控制台依次跑完 `migrations/` 下**全部 15 个** SQL 文件
-4. **触发**：Actions → `Deploy to Cloudflare` → Run workflow
-5. **绑定域名**：Worker → Settings → Domains & Routes → 加自定义域名
-
-工作流会自动做这些：校验密钥是否齐全 → 把 `D1_DATABASE_ID` 写进 `wrangler.toml` → 追加 `VARS` 里的自定义变量（已存在则跳过）→ 构建 → 跑完全部迁移 → **补一行站长记录** → `wrangler deploy`。
-
-#### 三个必须知道的坑
-
-这三个都是实测踩出来的，上游 README 没写：
-
-**① 迁移必须全跑，少一个就写不进播放记录。**
-`setPlayRecord` 的 INSERT 里带了 `line` 列，`setFavorite` 带了 `is_invalid` 列，而 `001_initial_schema.sql` 建表时没有它们，直到 `015_add_line_and_is_invalid.sql` 才补上。漏跑 015 的表现是：播放能看，但进度一闪就没、首页「继续观看」永远空。
-
-**② D1 强制外键，站长必须有数据库记录。**
-`play_records` / `favorites` / `skip_configs` / `search_history` 四张表都带 `FOREIGN KEY (username) REFERENCES users(username)`，D1 默认强制外键（等同每个事务都开着 `PRAGMA foreign_keys = on`）。而站长是走环境变量校验登录的，`users` 表里原本没有这行 —— 写入全部 FK 失败。工作流里的 `Ensure owner user row` 步骤就是补这个，手工建库的话执行：
-
-```sql
-INSERT OR IGNORE INTO users (username, password_hash, role, created_at, banned)
-VALUES ('你的站长用户名', '', 'owner', 0, 0);
-```
-
-**③ 不要用后台自带的「数据导入」。**
-它在一个请求里先清空整库再逐个用户重建，任何一条失败都被 catch 吞掉，最后照样返回「数据导入成功」，在 Workers 上基本等于清库。要迁数据用下面的 [数据迁移](#数据迁移vps--cloudflare) 脚本。
-
-#### 实测性能（说清楚它值不值得用）
-
-同一份代码、同一台机器分别打两条线路，从国内测：
-
-| 请求 | Cloudflare（免费版） | VPS |
-|---|---|---|
-| 首页跳转 | 0.84s | 0.10s |
-| 登录页（SSR 22KB HTML） | 1.50s | 0.09s |
-| 空接口（直接 401） | 0.58s | — |
-
-慢的原因不是配置问题，是两件事：
-
-- **请求可能被调度到境外节点**。免费版按网络出口自动选就近机房，实测有落到 `SJC`（圣何塞）的情况，跨太平洋一个来回就是 150ms+
-- **页面是 Worker 现场 SSR 的**。`workers.dev` 域名在国内访问质量更差，务必绑自定义域名
-
-**结论**：免费版定位是「不花钱能跑」，不是「和 VPS 一样快」。主站继续用 VPS，这条线当灾备和异地入口。
+- `D1_DATABASE_ID` **必须放 Secrets，不能放 Variables**，放错直接 `exit 1`
+- 迁移必须全跑（15 个），少 `015_add_line_and_is_invalid.sql` 就写不进播放记录
+- **别用后台自带的「数据导入」**，它在 Workers 上先清库再重建，失败还报成功
 
 ## 数据迁移：VPS → Cloudflare
 
