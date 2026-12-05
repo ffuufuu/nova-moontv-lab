@@ -2315,17 +2315,10 @@ function PlayPageClient() {
     return true;
   };
 
+  // 硬规则：弹幕一律不自动加载（不看后台配置、不看本地设置与云同步，
+  // 避免账号设置把默认值盖掉）。弹幕功能保留，播放器内仍可手动开启。
   const isDanmakuAutoLoadDisabled = () => {
-    if (typeof window === 'undefined') {
-      return false;
-    }
-
-    const saved = localStorage.getItem('disableAutoLoadDanmaku');
-    if (saved !== null) {
-      return saved === 'true';
-    }
-
-    return (window as any).RUNTIME_CONFIG?.DANMAKU_AUTO_LOAD_DEFAULT === false;
+    return true;
   };
 
   // 用于记录是否需要在播放器 ready 后跳转到指定进度
