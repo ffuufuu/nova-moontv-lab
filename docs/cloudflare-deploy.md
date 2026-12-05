@@ -272,3 +272,59 @@ npx wrangler@latest deploy --dry-run
 ---
 
 *最后更新：2026-12-04 · 基于 v1.6.6（`d23021b`）*
+
+
+---
+
+## 十一、上线后踩到的坑（2026-12 实测记录）
+
+部署跑通不等于功能跑通。以下四条是上线后真实遇到的，按当时的排查顺序记着。
+
+### 1. 播放记录一闪就没：表缺列
+
+`setPlayRecord` 的 INSERT 里写了 `line` 列，`setFavorite` 写了 `is_invalid` 列，但 `001_initial_schema.sql` 建表时没有这两列，直到 `015_add_line_and_is_invalid.sql` 才补。漏跑 015 的表现：播放正常，但进度留不住、首页「继续观看」永远空、手机端「显示一下就没了」。
+
+```sql
+ALTER TABLE play_records ADD COLUMN line TEXT;
+ALTER TABLE favorites ADD COLUMN is_invalid INTEGER DEFAULT 0;
+```
+
+### 2. 写入被外键拦死：站长不在 users 表
+
+`play_records` / `favorites` / `skip_configs` / `search_history` 四张表都带
+`FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE`。
+D1 默认强制外键（等同每个事务都开着 `PRAGMA foreign_keys = on`，只能用 `defer_foreign_keys` 临时绕过）。
+而站长是走环境变量校验登录的，`users` 表里原本没有这行，`config.ts` 的初始化逻辑还显式把站长排除在外 —— 写入必然 FK 失败。
+
+```sql
+INSERT OR IGNORE INTO users (username, password_hash, role, created_at, banned)
+VALUES ('你的站长用户名', '', 'owner', 0, 0);
+```
+
+工作流里的 `Ensure owner user row (D1 foreign key target)` 步骤就是自动做这件事。
+
+### 3. 后台「数据导入」不可用
+
+导入逻辑在一个请求里先 `clearAllData()` 清空整库、删掉所有 V2 用户，再按用户分批重建全部数据。每个用户的导入外面包了 `try/catch`，失败只 `console.error` 然后 `return false` —— **最终照样返回「数据导入成功」**。在 Workers 上，一个请求干这么多活，基本等于清库。
+
+要迁数据走 `scripts/d1-export.py` 直接生成 SQL 灌库，别走应用内导入。
+
+### 4. 性能：免费版比 VPS 慢 8–16 倍
+
+同一份代码分别打两条线路，从国内实测：
+
+| 请求 | Cloudflare 免费版 | VPS |
+|---|---|---|
+| 首页跳转 | 0.84s | 0.10s |
+| 登录页（SSR 22KB） | 1.50s | 0.09s |
+| 空接口（直接 401） | 0.58s | — |
+
+两个原因：① 免费版按网络出口自动选机房，实测有落到 `SJC`（圣何塞）的情况，跨太平洋一个来回 150ms+；② 页面是 Worker 现场 SSR，不是常驻进程直接吐缓存。
+
+**这不是配置问题，优化不出来**。免费版的定位是「不花钱能跑」，主站还得留在 VPS。
+
+### 顺带结论
+
+- `workers.dev` 域名国内访问质量差，务必绑自定义域名
+- `api/image-proxy` 依赖本地磁盘（`fs/promises`），Worker 没有持久文件系统，封面会降级为直连原图，已知限制
+- 版本面板的「检测上游更新」读 `upstream/report.json`，Worker 上没有这个文件，CF 侧不可用
