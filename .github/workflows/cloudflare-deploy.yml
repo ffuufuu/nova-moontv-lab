@@ -73,6 +73,17 @@ jobs:
           echo "WATCH_ROOM_EXTERNAL_SERVER_URL=${{ secrets.WATCH_ROOM_EXTERNAL_SERVER_URL }}" >> $GITHUB_ENV
           echo "WATCH_ROOM_SERVER_TYPE=${{ secrets.WATCH_ROOM_SERVER_TYPE }}" >> $GITHUB_ENV
 
+      - name: Preflight check (secrets)
+        run: |
+          echo "== 环境预检 =="
+          echo "NEXT_PUBLIC_STORAGE_TYPE = '${STORAGE_TYPE_RAW:-<未设置>}'"
+          [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] && echo "CLOUDFLARE_API_TOKEN = 已设置" || echo "CLOUDFLARE_API_TOKEN = ❌ 未设置"
+          [ -n "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ] && echo "CLOUDFLARE_ACCOUNT_ID = 已设置" || echo "CLOUDFLARE_ACCOUNT_ID = ❌ 未设置"
+          [ -n "${{ secrets.D1_DATABASE_ID }}" ] && echo "D1_DATABASE_ID = 已设置" || echo "D1_DATABASE_ID = ❌ 未设置"
+          echo "== 预检结束 =="
+        env:
+          STORAGE_TYPE_RAW: ${{ secrets.NEXT_PUBLIC_STORAGE_TYPE }}
+
       - name: Configure D1 Database in wrangler.toml
         run: |
           STORAGE_TYPE="${{ secrets.NEXT_PUBLIC_STORAGE_TYPE }}"
@@ -103,6 +114,10 @@ jobs:
             local var_name=$1
             local var_value=$2
             if [ -n "$var_value" ]; then
+              # 已在 [vars] 里定义过就不再追加：TOML 重复键会让 wrangler 直接解析失败
+              if grep -qE "^[[:space:]]*\"?${var_name}\"?[[:space:]]*=" wrangler.toml; then
+                return
+              fi
               echo "$var_name = \"$var_value\"" >> wrangler.toml
             fi
           }
@@ -170,6 +185,11 @@ jobs:
               value="${value%\"}"; value="${value#\"}"
               # 转义 TOML 基本字符串里的 \ 和 "
               value="$(printf '%s' "$value" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+              # 已存在同名键则跳过，避免 TOML 重复键
+              if grep -qE "^[[:space:]]*\"?${key}\"?[[:space:]]*=" wrangler.toml; then
+                echo "⏭️ 跳过已存在的键: $key"
+                continue
+              fi
               # 变量名含裸键不允许的字符（空格等）时，用引号包裹保证合法
               case "$key" in
                 *[!A-Za-z0-9_-]*) printf '"%s" = "%s"\n' "$key" "$value" >> wrangler.toml ;;
@@ -201,12 +221,14 @@ jobs:
             exit 0
           fi
 
-          echo "Running D1 database migrations..."
+          DB_NAME="$(sed -n 's/^database_name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' wrangler.toml | head -1)"
+          DB_NAME="${DB_NAME:-moontvplus}"
+          echo "Running D1 database migrations on: $DB_NAME"
 
           for migration_file in ./migrations/*.sql; do
             if [ -f "$migration_file" ]; then
               echo "Executing migration: $(basename $migration_file)"
-              wrangler d1 execute moontvplus --remote --file="$migration_file" || echo "⚠️ Migration may have been skipped (already applied)"
+              wrangler d1 execute "$DB_NAME" --remote --file="$migration_file" || echo "⚠️ Migration may have been skipped (already applied)"
             fi
           done
 
