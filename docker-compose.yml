@@ -1,0 +1,61 @@
+# Nova 影库 · 服务器部署（Docker + Kvrocks）
+#
+# 用法：
+#   1. 在这台机器上建一个目录，把本文件放进去
+#   2. 同目录新建 .env，写 USERNAME=你的账号 和 PASSWORD=你的密码
+#   3. docker compose up -d
+#
+# 详细步骤见 docs/server-deploy.md
+
+services:
+  moontv-core:
+    image: ghcr.io/ffuufuu/nova-moontv:latest
+    container_name: moontv-core
+    restart: always
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      # 站长账号：首次启动前定好，之后不要改（改名会导致旧账号数据看不见）
+      USERNAME: ${USERNAME:-admin}
+      PASSWORD: ${PASSWORD:-change_me}
+
+      # 存储：固定 kvrocks，与下面的 moontv-kvrocks 服务对应
+      NEXT_PUBLIC_STORAGE_TYPE: kvrocks
+      KVROCKS_URL: redis://moontv-kvrocks:6666
+
+      # TVBox 订阅（可选）
+      ENABLE_TVBOX_SUBSCRIBE: ${ENABLE_TVBOX_SUBSCRIBE:-false}
+      TVBOX_SUBSCRIBE_TOKEN: ${TVBOX_SUBSCRIBE_TOKEN:-}
+
+    depends_on:
+      - moontv-kvrocks
+
+    volumes:
+      # 封面缓存与上游报告，可整目录删除后自动重建
+      - ./upstream:/app/upstream
+
+    networks:
+      - moontv-network
+
+  moontv-kvrocks:
+    image: apache/kvrocks:latest
+    container_name: moontv-kvrocks
+    restart: always
+    # kvrocks 需要写数据目录，以 root 启动避免卷权限问题
+    user: "0:0"
+
+    volumes:
+      # 全部业务数据都在这里，绝对不能删、不能与别的实例共用
+      - kvrocks-data:/var/lib/kvrocks/db
+
+    networks:
+      - moontv-network
+
+networks:
+  moontv-network:
+    driver: bridge
+
+volumes:
+  kvrocks-data:

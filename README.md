@@ -137,17 +137,19 @@
 
 ### 方式一：Docker + Kvrocks（主站）
 
+三条命令起站，完整流程见 **[docs/server-deploy.md](docs/server-deploy.md)**（装机、反向代理、备份、回滚、排错都在里面）。
+
 ```bash
-docker pull ghcr.io/ffuufuu/nova-moontv:latest
-docker compose up -d --force-recreate
+mkdir -p /opt/moontvplus && cd /opt/moontvplus
+curl -fsSL https://raw.githubusercontent.com/ffuufuu/nova-moontv/main/docker-compose.yml -o docker-compose.yml
+printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose up -d
 ```
 
-`docker-compose.yml` 需要两个服务：应用本体 + Kvrocks。
-
-- 正式站目录：`/opt/moontvplus`，容器 `moontv-core`（3000）+ `moontv-kvrocks`（6666）
-- **回滚**：镜像保留 `ghcr.io/ffuufuu/nova-moontv:rollback-prev`（指向上一版），改 compose 里的 tag 再 `up -d`；代码侧 `git revert` 后重新构建
-- **封面缓存**：落在 `/app/upstream/image-cache`（宿主机 `./upstream/image-cache`），30 天过期、总量 800MB 按最旧淘汰，可整个目录删掉重建
-- 上游检查报告：`./upstream/report.json`，由宿主 `check.py` 生成，站内面板读它
+- 两个容器：`moontv-core`（3000）+ `moontv-kvrocks`（6666，不对外暴露）
+- **数据全在 `kvrocks-data` 卷里**，应用容器随便重建，这个卷不能删
+- **`USERNAME` 建站时定死，之后别改**：改了等于换了个新站长，旧播放记录看不见
+- 升级：先 `docker tag ... rollback-prev` 留回滚点，再 `pull` + `up -d --force-recreate`
+- 封面缓存 `./upstream/image-cache` 可整目录删除，会自动重建
 
 ### 方式二：Cloudflare Workers + D1（备用）
 
@@ -277,6 +279,7 @@ bash sync/restamp.sh                   # 强制还原自己的版本号/品牌
 |---|---|
 | `PROJECT-HISTORY.md` | **项目纪事**：定位、时间线、每个版本的改动与实测数据、版本号规则、部署回滚、踩过的坑、待办 |
 | `docs/handover.md` | **交接说明**：现状快照、基线数据、否决清单、工具链速查、接手第一小时。**新人先读这份** |
+| `docs/server-deploy.md` | **服务器部署手册**：Docker + Kvrocks 从零装机、反向代理、备份回滚、多机共用仓库 |
 | `docs/cloudflare-deploy.md` | **Cloudflare 部署教程**：D1 方案细节、成本对照、验收清单、一页速查 |
 | `docs/decisions.md` | 已否决的优化方向与理由（别再提） |
 | `sync/README.md` | 上游同步工具链说明：检测、打补丁、三方合并、重打版本号 |
