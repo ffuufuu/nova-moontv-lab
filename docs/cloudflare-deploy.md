@@ -1,330 +1,371 @@
-# Cloudflare 部署教程（Nova 影库）
+# Cloudflare Workers 部署手册（Nova 影库）
 
-> 适用：本仓库 `ffuufuu/nova-moontv`（MoonTVPlus 深度魔改版，当前 v1.6.6）。
-> 目标：把现在的 VPS 站点原样搬到 Cloudflare，**月成本 0 元**。
-> 参考：上游 [MoonTVPlus README](https://github.com/mtvpls/MoonTVPlus) 的「Cloudflare Workers 部署」章节，但存储换成 D1（比 Upstash 少注册一个账号，也更省）。
+> 这份是**逐步骤操作手册**，精确到点哪个按钮、填什么、怎么验证、报错怎么修。
+> 上游 MoonTVPlus 的 README 也有一节 Cloudflare 部署，但它推荐 Upstash、也不写建表，照它走会在我们这套上翻车。**以这份为准**。
+
+## 两种用法
+
+- **从零重装**：按第一到第七节顺序走一遍，约 40 分钟
+- **已经装好了**：直接跳第九节「验收清单」，逐项核对，哪项不过回对应章节
 
 ---
 
 ## 一、这套东西由什么组成
 
-上游给的骨架是 OpenNext 把 Next.js 编成一个 Worker，我们仓库里这套配置**一直都在**（v1.6.0 合并上游时自动带过来的）：
-
-| 文件 | 作用 |
-|---|---|
-| `package.json` 的 `build:cloudflare` | `BUILD_TARGET=cloudflare` + `@opennextjs/cloudflare build`，产出 `.open-next/worker.js` |
-| `cloudflare-worker.ts` | 自定义入口：OpenNext 只导出 fetch，这里补上观影室的 Durable Object 和定时任务 `scheduled` |
-| `wrangler.toml` | 部署定义：Worker 名、D1 绑定、DO 绑定、cron、`[vars]` |
-| `open-next.config.ts` | 转换配置：`nodejs_compat`、middleware 走 edge、缓存/队列用 dummy |
-| `.github/workflows/cloudflare-deploy.yml` | 一键部署，手动触发，自动处理 D1 绑定与变量追加 |
-
-运行形态：
-
 ```
-浏览器 → Cloudflare Worker（跑 Next 服务端）
-           ├─ D1（SQLite）：用户、收藏、播放记录、源配置
-           ├─ Durable Object（WatchRoomHub）：观影室 WebSocket
-           ├─ Assets：/play 的 27 个脚本等静态文件
-           └─ Cron（0 1 * * *）：定时任务
+GitHub Actions（构建 + 部署）
+        │
+        ├── pnpm install / @opennextjs/cloudflare build
+        │        └── 产物 .open-next/（9.5 MiB 未压缩 / 2.37 MiB gzip）
+        │
+        ├── wrangler d1 execute（跑 15 个迁移建表）
+        │        └── Cloudflare D1（moontvplus）
+        │
+        └── wrangler deploy
+                 └── Cloudflare Worker（moontv-plus）
+                          ├── 静态资源 → Workers Assets（229 个文件）
+                          ├── 页面/接口 → Next.js on Worker
+                          └── 定时任务 → cron 0 1 * * *
 ```
 
-**没有的东西**：没有 Docker、没有 kvrocks、没有 NPM 反代、没有 2 核 957MB 的机器。服务器那台可以退租。
+三个 Cloudflare 侧的东西：
 
-## 二、成本对照
-
-| 项目 | 现在（VPS） | Cloudflare 方案 |
+| 东西 | 名字 | 作用 |
 |---|---|---|
-| 机器 | 一台 VPS，2 核 / 957MB | 无 |
-| 月费 | 服务器租金 | **¥0** |
-| 存储 | kvrocks 容器 | D1 免费额度（5 GB、日读 500 万行） |
-| 流量 | 走服务器带宽，图片/页面都吃 | 走 CF 边缘，免费 |
-| 运维 | 手动 prune、备份、磁盘告警 | 基本不用管 |
+| D1 数据库 | `moontvplus` | 用户、播放记录、收藏、配置 |
+| Worker | `moontv-plus` | 整个站点 |
+| Durable Object | `WatchRoomHub` | 观影室（在 wrangler.toml 里声明，deploy 时自动建） |
 
-免费版硬额度（决定能用多久）：
+## 二、开始前需要准备的
 
-- **每天 10 万请求**（超过当天直接 1027 错误）
-- **每个请求 10 毫秒 CPU 时间**（不是等待时间，只算 JS 计算）
-- 静态资源单版本 20,000 个文件、单文件 25 MiB（我们 229 个文件，够）
-- Worker 体积：2026 年 9 月起只看未压缩大小，上限 64 MiB。**我们实测 9.5 MiB**，余量 85%
-- Durable Object：免费版只能用 SQLite 版，我们 `wrangler.toml` 里写的正是 `new_sqlite_classes`
+- Cloudflare 账号（免费版够）
+- 仓库已 fork / 已是自己的（`ffuufuu/nova-moontv`）
+- 能进 GitHub 仓库的 Settings
+- 站长用户名和密码（自己想好，后面要填进 Secrets）
 
-## 三、动手前必须知道的 3 处「我们的代码和上游不一样」
+**不需要**：服务器、Node、wrangler、Upstash 账号。全部在网页上完成。
 
-这三处是 v1.5.0 之后我们自己加的，**上游没有**，直接部署会出问题：
+---
 
-1. **图片代理写磁盘** — `src/app/api/image-proxy/route.ts` 用 `fs/promises` 把封面缓存在 `/app/upstream/image-cache`。CF 没有磁盘 → 封面接口 500，首页一片空白。
-2. **版本面板读磁盘** — `src/app/api/upstream/report/route.ts` 读 `upstream/report.json`、写 `upstream/request`。CF 上 → 版本面板报错。
-3. **离线下载走本地目录** — 默认就是关闭（`NEXT_PUBLIC_ENABLE_OFFLINE_DOWNLOAD` 未设），不配就行，不用改。
+## 三、第一步：建 D1 数据库
 
-前两处要先做成「CF 模式下自动降级」，代码量约 20 行，见第九节。**不降级也能跑，但首页封面和版本面板会坏**，别急着上生产。
+**路径**：Cloudflare Dashboard → 左侧「存储和数据库」→「D1 SQLite 数据库」→「创建数据库」
 
-## 四、部署步骤
+- 名字填 `moontvplus`（要和 `wrangler.toml` 里的 `database_name` 一致，不一致也能跑，但迁移步骤会按 toml 里的名字去找库）
+- 如果你看到「位置 / Location」选项：**选亚太（APAC）或东南亚**，别选北美
 
-### 步骤 1：建 D1 数据库
-
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)（免费账号即可）
-2. 左侧 **Storage & Databases → D1 SQL Database → Create**
-3. 名字填 `moontvplus`，区域选默认（Auto）
-4. 创建完在数据库详情页复制 **Database ID**（一串 UUID），后面要用
-
-### 步骤 2：建 API Token
-
-1. 右上角头像 → **My Profile → API Tokens → Create Token**
-2. 选模板 **Edit Cloudflare Workers**（自带 `Workers Scripts:Edit`）
-3. 再手动加一条权限：**Account → D1 → Edit**（不加这条 workflow 改不了库绑定）
-4. 生成后复制 token（只显示一次）
-5. **Account ID**：Dashboard 首页右侧栏最下面的 `Account ID`，或 Workers & Pages 页面右下角
-
-### 步骤 3：填 GitHub Secrets
-
-进仓库 `Settings → Secrets and variables → Actions → New repository secret`。
-
-**必填（缺一个就部署失败）**
-
-| Secret | 值 |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | 步骤 2 的 token |
-| `CLOUDFLARE_ACCOUNT_ID` | 步骤 2 的 Account ID |
-| `USERNAME` | 站长账号，现在生产用的是 `站长账号` |
-| `PASSWORD` | 站长密码，自己设一个强口令 |
-| `NEXT_PUBLIC_STORAGE_TYPE` | **`d1`**（不能填 kvrocks） |
-| `D1_DATABASE_ID` | 步骤 1 的 Database ID |
-| `NEXT_PUBLIC_SITE_NAME` | `Nova 影库` |
-| `CRON_PASSWORD` | 定时任务接口口令，随便一串（如 `nova-cron-2026`） |
-
-**强烈建议填（不填也能跑，但会丢配置）**
-
-| Secret | 值 | 说明 |
-|---|---|---|
-| `INIT_CONFIG` | 51 个源的 JSON（见下方生成方法） | 一次性种子，首次启动写进 D1 |
-| `NEXT_PUBLIC_SEARCH_MAX_PAGE` | `5` | 和现在一致 |
-| `NEXT_PUBLIC_FLUID_SEARCH` | `true` | 边收边渲染 |
-| `NEXT_PUBLIC_DOUBAN_PROXY_TYPE` | `cmliussss-cdn-tencent` | 和现在一致 |
-| `NEXT_PUBLIC_DOUBAN_IMAGE_PROXY_TYPE` | `cmliussss-cdn-tencent` | 和现在一致 |
-| `ENABLE_TVBOX_SUBSCRIBE` | `true` | 保住 TVBox 订阅 |
-| `TVBOX_SUBSCRIBE_TOKEN` | `<订阅token>` | 同上 |
-| `WATCH_ROOM_ENABLED` | `true` | 观影室在 CF 上靠 DO 能跑 |
-
-**不用填**：`UPSTASH_URL`、`UPSTASH_TOKEN`、`KVROCKS_URL`、`REDIS_URL`、`TMDB_API_KEY`（我们生产环境本来就没配 TMDB）。
-
-**INIT_CONFIG 怎么生成**
-
-在现在的服务器上跑：
-
-```bash
-docker exec moontv-kvrocks redis-cli -p 6666 --raw GET admin:config \
-  | python3 -c "import sys,json;sys.stdout.write(json.load(sys.stdin)['ConfigFile'])" \
-  > /tmp/init-config.json
-
-wc -c /tmp/init-config.json   # 预期 1.6 万字节左右
-```
-
-把 `/tmp/init-config.json` 的**全部内容**（一整段 JSON，别加换行别加引号）粘进 `INIT_CONFIG`。GitHub 单个 secret 上限 48 KB，1.6 万字节放得下。
-
-> 这块是「只补缺不全盖」：`configSelfCheck` 只在 D1 里缺字段时用 ConfigFile 回填，后台以后改源/删源不会每次冷启动被拽回来，可以放心改。
-
-### 步骤 4：改 Worker 名（建议）
-
-`wrangler.toml` 第 1 行：
-
-```toml
-name = "moontv-plus"    →    name = "nova-moontv"
-```
-
-不改也能部署，只是 CF 上会叫 `moontv-plus`，和别人的示例实例重名不好认。
-
-### 步骤 5：建表（关键，上游 README 没写这步）
-
-D1 是空库，**必须先建表**，否则部署后所有接口 500。
-
-在任意一台有 Node 的机器上（本地电脑或服务器都行，服务器没有 node 就用本地）：
-
-```bash
-# 先设好这两个环境变量
-export CLOUDFLARE_API_TOKEN="步骤2的token"
-export CLOUDFLARE_ACCOUNT_ID="步骤2的AccountID"
-
-# 在仓库根目录依次执行 14 个迁移文件
-for f in migrations/*.sql; do
-  echo "== $f"
-  npx wrangler@latest d1 execute moontvplus --remote --file="$f"
-done
-```
-
-全部 `✅ Executed` 即完成，最后一条 `014_ensure_legacy_columns.sql` 是补列，正常输出。
-
-> 没有 Node 环境时的替代：CF 控制台 → D1 → `moontvplus` → **Console**，把 14 个 sql 文件按序号逐个粘贴执行。麻烦但不依赖本地环境。
+> ⚠️ **这条很关键**：D1 的位置在创建时定死，之后不能迁移。建在北美的话，每次查询都要跨太平洋一个来回，光网络就是 150ms 起步 —— 这是后面首页 0.84 秒的主要来源之一。
 >
-> 更省心的做法：在 `.github/workflows/cloudflare-deploy.yml` 里加一步「Apply D1 migrations」，每次部署前自动跑。需要我加的话说一声。
+> **怎么查位置**：进 D1 → 概览，页面上会显示区域（Region / Location）。如果显示的是北美（Northern America / ENAM / WNAM），位置就已经定死了，想换只能新建一个库重新灌数据。
 
-### 步骤 6：触发部署
+建完在概览页记下两个东西：
 
-1. 仓库 **Actions → Deploy to Cloudflare → Run workflow**，分支 `main`
-2. 等待约 8–12 分钟（构建 + 上传 60 MB 静态资源）
-3. 成功后页面会给一个 `https://nova-moontv.<你的账号>.workers.dev` 地址
+- **Database ID**（一串 UUID，`xxxxxxxx-xxxx-...`）—— 后面填 `D1_DATABASE_ID`
+- **Database Name**（`moontvplus`）
 
-失败常见原因：`D1_DATABASE_ID` 没填（workflow 会 `exit 1` 并提示）；Token 少了 D1 Edit 权限；`NEXT_PUBLIC_STORAGE_TYPE` 填成 kvrocks。
+## 四、第二步：创建 API Token
 
-### 步骤 7：首次访问与登录
+**路径**：右上角头像 →「Manage Account」（或"个人资料"）→ 左侧「API Tokens」→「Create Token」→ 找到模板 **Edit Cloudflare Workers** →「Use template」→「Continue」→「Create Token」→ 复制
 
-1. 打开 `*.workers.dev` 地址
-2. 用 `USERNAME` / `PASSWORD` 登录（这两个值就是站长账号，不落 D1 的 users 表也认）
-3. 进后台 → 源管理，确认 51 个源在（INIT_CONFIG 生效的话这里应该有）
-4. 随便搜一部片子，看有没有结果
+这串 token **只显示一次**，当场存好。
 
-### 步骤 8：绑自定义域名
+模板自带的权限够用（含 Workers Scripts:Edit、D1:Edit）。如果要自己配权限，最少要这三项：
 
-`workers.dev` 这个默认域名在国内不稳定，**必须绑自己的域名**。
+| 权限 | 级别 |
+|---|---|
+| Account · Cloudflare Workers Scripts | Edit |
+| Account · D1 | Edit |
+| Account · Account Settings | Read |
 
-1. 域名要已托管在 Cloudflare（同一个账号下）
-2. Worker → **Settings → Domains & Routes → Add → Custom Domain**
-3. 填 `cf.<你的子域>` 之类的新子域名（**先别用 `主站域名`**，那个还指着现在的 VPS，等验收完再决定切不切）
-4. 等证书签发（几十秒到几分钟）
+**Account ID 在哪**：Dashboard 右侧栏的「账户 ID」，或浏览器地址 `dash.cloudflare.com/` 后面那 32 位。
 
-## 五、验收清单
+## 五、第三步：填 GitHub Secrets
 
-上线后照着打勾，一项不过就别切主域名：
+**路径**：仓库 → Settings → Secrets and variables → Actions → 「New repository secret」
 
-- [ ] 首页能打开，登录框正常
-- [ ] 首页封面图能显示（**重点**，这里最容易挂）
-- [ ] 搜索有结果，51 个源都在
-- [ ] 点进详情页，剧集列表正常
-- [ ] 播放页能起播（视频是直连源站，不走 CF）
-- [ ] 换源按钮能用
-- [ ] 收藏 / 播放记录能存能读（说明 D1 正常）
-- [ ] 后台能进，源管理能保存
-- [ ] 观影室能建房间（DO 正常）
-- [ ] 手机 4G 下打开首页，记一下秒数（这是决定切不切的唯一硬指标）
-- [ ] 版本面板——CF 上预计**不可用**，属于预期内
+### 必须填的 6 个
 
-## 六、和现有站的关系
-
-推荐**并行跑两周**，不急着退服务器：
-
-1. 现在：`主站域名` → VPS（生产，继续用）
-2. 新增：`cf.<你的子域>` → CF Worker（灰度，自己先用）
-3. 两周后比较：打开速度、封面加载、搜索命中率、有没有莫名报错
-4. 决定切换：把 `主站域名` 的 DNS 从 VPS 改到 Worker（NPM 那边不动，留着当退路）
-5. 真要退服务器：先确认备份、TVBox 订阅链接、任何硬编码 `45.197.146.94` 的地方都改完
-
-**退服务器前必须确认的**：弹幕走的是内置公网 `https://mtvpls-danmu.netlify.app/87654321`，不依赖我们机器（现在也没部署弹幕后端），CF 上一样能用。TVBox 订阅、观影室都在 Worker 侧，不依赖 VPS。
-
-## 七、免费额度怎么算会不会爆
-
-一天 10 万请求，粗算：
-
-- 一次首页 ≈ 1 个页面请求 + N 张封面请求（封面走 `/api/image-proxy` 的话每张算 1 个）
-- 一次搜索 ≈ 2 个请求（页面 + 接口）
-- 播放页视频**不占**请求（直连源站）
-
-假设一天 300 次访问、每次 20 张图 ≈ 6000 请求，离 10 万还很远。真正容易撞的是 **CPU 10 毫秒**：搜索接口一次要解析几十个源返回的 JSON 再排序，Node 上要几十毫秒，压到 10 毫秒里偏紧。如果 CF 上搜索频繁报 1102（Exceeded CPU），两个办法：把 `NEXT_PUBLIC_SEARCH_MAX_PAGE` 调小，或者升到付费版（$5/月，30 毫秒）。
-
-## 八、常见坑
-
-| 现象 | 原因 | 处理 |
+| 名称 | 填什么 | 备注 |
 |---|---|---|
-| workflow 报 `D1_DATABASE_ID secret not set` | 没填或填成空字符串 | 重新填 |
-| 部署成功但所有页面 500 | 没建表 | 回步骤 5 |
-| 首页封面全空白 | 图片代理在写磁盘 | 打第九节的补丁 |
-| 版本面板转圈/报错 | 读 report.json | 正常，CF 上不可用 |
-| 搜索结果为空 | INIT_CONFIG 没生效 | 后台看源管理，手动补源或重填 secret |
-| 登录后又跳回登录页 | cookie 域名不匹配 | 用绑好的自定义域名访问，别用 workers.dev 混着登 |
-| 后台保存配置无效 | INIT_CONFIG 覆盖？ | 不会，只在首次初始化时用 |
+| `CLOUDFLARE_API_TOKEN` | 第二步复制的 token | |
+| `CLOUDFLARE_ACCOUNT_ID` | 32 位账户 ID | |
+| `USERNAME` | 站长用户名 | 决定你登录后的身份，注册库里要有同名记录（第六节有说明） |
+| `PASSWORD` | 站长密码 | |
+| `NEXT_PUBLIC_STORAGE_TYPE` | `d1` | **必须是 d1**，填 upstash 会走另一条路径 |
+| `D1_DATABASE_ID` | 第三步记下的 Database ID | **必须放 Secrets，不能放 Variables** |
 
-## 九、需要先打的补丁（约 20 行）
+> ⚠️ `D1_DATABASE_ID` 放错位置（放进了 Variables）是最常见的翻车点。工作流读的是 `secrets.D1_DATABASE_ID`，放 Variables 里读不到，直接 `exit 1`，日志里只有一句「Process completed with exit code 1」。
 
-**1）图片代理在 CF 下降级**
+### 建议填的（站点表现相关）
 
-`src/app/api/image-proxy/route.ts`，把磁盘缓存层用开关包起来：
+| 名称 | 说明 |
+|---|---|
+| `NEXT_PUBLIC_SITE_NAME` | 站点名，不填就是默认 |
+| `INIT_CONFIG` | 站点初始配置 JSON（源列表等）。不填站点起来是空壳，没有播放源 |
+| `ENABLE_TVBOX_SUBSCRIBE` | `true` 开 TVBox 订阅输出 |
+| `TVBOX_SUBSCRIBE_TOKEN` | 订阅 token |
 
-```ts
-const isCloudflare = process.env.BUILD_TARGET === 'cloudflare';
-// 读缓存：isCloudflare 时直接跳过，返回 null 走网络路径
-// 写缓存：isCloudflare 时直接跳过
+`INIT_CONFIG` 的具体格式见 `docs/handover.md`，或者从主站后台「配置」页导出。
+
+### 可选的其他
+
+工作流会把下面这些逐个往 `wrangler.toml` 的 `[vars]` 里写（没填的就跳过，不会报错）：`NEXT_PUBLIC_SEARCH_MAX_PAGE`、`NEXT_PUBLIC_DOUBAN_PROXY*`、`NEXT_PUBLIC_FLUID_SEARCH`、`NEXT_PUBLIC_ENABLE_SOURCE_SEARCH`、`TMDB_API_KEY`、`ANNOUNCEMENT`、`SITE_BASE`、`WATCH_ROOM_ENABLED` 等。
+
+也可以用一个 `VARS`（Secret 或 Variable 都行）批量传，每行一个 `KEY=VALUE`：
+
+```
+ENABLE_TVBOX_SUBSCRIBE=true
+WATCH_ROOM_ENABLED=false
 ```
 
-好处是 CF 边缘本来就会按响应头 `Cache-Control: public, max-age=15720000` 缓存，磁盘那层在 CF 上纯属多余，去掉反而更快。
+## 六、第四步：建表
 
-**2）版本面板在 CF 下返回不可用**
+### 方式 A：交给工作流（推荐）
 
-`src/app/api/upstream/report/route.ts`：GET 时若 `BUILD_TARGET === 'cloudflare'`，直接 `NextResponse.json({ available: false, message: 'Cloudflare 环境不支持本地上游检查' })`；POST 同理直接返回 200，不写文件。
+工作流里的 `Run D1 Database Migrations` 步骤会**自动遍历 `migrations/*.sql` 全部 15 个文件**执行，单条失败会打警告并继续（已执行过的迁移重复跑会报 duplicate，属正常）。
 
-**3）离线下载保持关闭**
+所以这一节你什么都不用做 —— 但要确认这一步骤在日志里**真的跑完了 15 个文件**，见第七节。
 
-什么都不用改，只要别设 `NEXT_PUBLIC_ENABLE_OFFLINE_DOWNLOAD=true`。
+### 方式 B：手工建（工作流没跑的时候）
 
-## 十、一页速查
+D1 控制台里逐个粘贴 `migrations/` 下的 15 个文件。**一个都不能漏**，尤其 `015_add_line_and_is_invalid.sql`。
 
-```bash
-# 生成 INIT_CONFIG
-docker exec moontv-kvrocks redis-cli -p 6666 --raw GET admin:config \
-  | python3 -c "import sys,json;sys.stdout.write(json.load(sys.stdin)['ConfigFile'])" > /tmp/init-config.json
+漏了会怎样：播放能看，但进度留不住、首页「继续观看」永远空、手机端「显示一下就没了」。
 
-# 建表
-export CLOUDFLARE_API_TOKEN=xxx CLOUDFLARE_ACCOUNT_ID=xxx
-for f in migrations/*.sql; do npx wrangler@latest d1 execute moontvplus --remote --file="$f"; done
+### 建完必须确认的两件事
 
-# 本地预演（不联网，验证能不能编译）
-pnpm build:cloudflare
-npx wrangler@latest deploy --dry-run
+**① 两列在不在**
+
+```sql
+SELECT sql FROM sqlite_master WHERE name = 'play_records';
 ```
 
----
-
-*最后更新：2026-12-04 · 基于 v1.6.6（`d23021b`）*
-
-
----
-
-## 十一、上线后踩到的坑（2026-12 实测记录）
-
-部署跑通不等于功能跑通。以下四条是上线后真实遇到的，按当时的排查顺序记着。
-
-### 1. 播放记录一闪就没：表缺列
-
-`setPlayRecord` 的 INSERT 里写了 `line` 列，`setFavorite` 写了 `is_invalid` 列，但 `001_initial_schema.sql` 建表时没有这两列，直到 `015_add_line_and_is_invalid.sql` 才补。漏跑 015 的表现：播放正常，但进度留不住、首页「继续观看」永远空、手机端「显示一下就没了」。
+返回的建表语句里要有 `line TEXT`。没有就补：
 
 ```sql
 ALTER TABLE play_records ADD COLUMN line TEXT;
 ALTER TABLE favorites ADD COLUMN is_invalid INTEGER DEFAULT 0;
 ```
 
-### 2. 写入被外键拦死：站长不在 users 表
+**② 站长在不在 users 表**
 
-`play_records` / `favorites` / `skip_configs` / `search_history` 四张表都带
-`FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE`。
-D1 默认强制外键（等同每个事务都开着 `PRAGMA foreign_keys = on`，只能用 `defer_foreign_keys` 临时绕过）。
-而站长是走环境变量校验登录的，`users` 表里原本没有这行，`config.ts` 的初始化逻辑还显式把站长排除在外 —— 写入必然 FK 失败。
+```sql
+SELECT username, role FROM users WHERE role = 'owner';
+```
+
+应该有你的站长用户名。空的话补：
 
 ```sql
 INSERT OR IGNORE INTO users (username, password_hash, role, created_at, banned)
 VALUES ('你的站长用户名', '', 'owner', 0, 0);
 ```
 
-工作流里的 `Ensure owner user row (D1 foreign key target)` 步骤就是自动做这件事。
+> 为什么要这样：`play_records` / `favorites` / `skip_configs` / `search_history` 四张表都带 `FOREIGN KEY (username) REFERENCES users(username)`。D1 **默认强制外键**，而站长是走环境变量校验登录的，`users` 表里原本没有这行 —— 写入全部 FK 失败，表现和「缺列」一模一样。
+>
+> 工作流里的 `Ensure owner user row (D1 foreign key target)` 步骤会自动补这行，手工建库的话要自己做一次。
 
-### 3. 后台「数据导入」不可用
+## 七、第五步：触发部署
 
-导入逻辑在一个请求里先 `clearAllData()` 清空整库、删掉所有 V2 用户，再按用户分批重建全部数据。每个用户的导入外面包了 `try/catch`，失败只 `console.error` 然后 `return false` —— **最终照样返回「数据导入成功」**。在 Workers 上，一个请求干这么多活，基本等于清库。
+**路径**：仓库 → Actions → 左侧 `Deploy to Cloudflare` → 右侧「Run workflow」→ 选 `main` →「Run workflow」
 
-要迁数据走 `scripts/d1-export.py` 直接生成 SQL 灌库，别走应用内导入。
+工作流只有手动触发（`workflow_dispatch`），推代码不会自动部署。
 
-### 4. 性能：免费版比 VPS 慢 8–16 倍
+### 九个步骤，各自该看到什么
+
+日志里按顺序：
+
+| # | 步骤名 | 正常输出 | 出错信号 |
+|---|---|---|---|
+| 1 | Checkout source code | — | — |
+| 2 | Setup pnpm / Setup Node.js | Node 24 | — |
+| 3 | Install dependencies | 1 分钟左右完成 | 卡住不动 = 网络问题 |
+| 4 | Set environment variables | — | — |
+| 5 | **Preflight check (secrets)** | 三个「已设置」+ storage type 打印 | 出现 `❌ 未设置` → 去补 Secrets |
+| 6 | **Configure D1 Database** | `D1 Database ID replaced successfully` | `d1 but D1_DATABASE_ID secret not set` = 没填或填错位置 |
+| 7 | Update wrangler.toml | 结尾打印完整 toml，末尾是 `[vars]` 段 | 出现 `⚠️ 跳过已存在的键` 是正常的（防重复） |
+| 8 | Build for Cloudflare | 2-4 分钟，最后有 `.open-next` 产物 | 报 `Could not resolve` = 依赖问题 |
+| 9 | Run D1 Database Migrations | 15 个 `Executing migration:` | 一条都没打印 = 存储类型不是 d1 |
+| 10 | **Ensure owner user row** | `✅ 站长行就绪: 你的用户名` | 权限不足 |
+| 11 | Deploy to Cloudflare | 结尾给出 Worker URL | — |
+
+**判断成功的标志**：日志最后有
+
+```
+Deployed moontv-plus triggers
+https://moontv-plus.<你的子域>.workers.dev
+```
+
+### 耗时参考
+
+- 全程 3-5 分钟
+- 如果 **30 秒内就红了**，基本可以断定是第 5 或第 6 步（密钥问题），根本不是代码问题
+
+## 八、第六步：首次访问与登录
+
+1. 打开日志给的 `https://xxx.workers.dev`（或已绑的域名）
+2. 会跳到 `/login`
+3. 用你填进 Secrets 的 `USERNAME` / `PASSWORD` 登录
+4. 登录成功后进首页
+
+**第一次进来是空壳**：没有播放源，首页没海报。要配 `INIT_CONFIG` 或者进后台「视频源配置」手动加源。
+
+### 常见现象：登录后首页什么都没有
+
+不是坏了，是没数据。分三种情况：
+
+| 现象 | 原因 |
+|---|---|
+| 首页完全空白、没有海报 | 没配 `INIT_CONFIG`，没有源 |
+| 有海报，但「继续观看」一直空 | 播放记录没写进去 → 回第六节查 `line` 列和站长行 |
+| 播放能看，进度一闪就没 | 同上，写入失败 |
+
+## 九、第七步：绑自定义域名
+
+**路径**：Workers & Pages → `moontv-plus` → Settings → Domains & Routes → 「Add custom domain」
+
+前提：这个域名已经在你 Cloudflare 账号下（同账号会自动加 CNAME，不需要手动配 DNS）。
+
+**为什么必须绑**：`workers.dev` 这个域在国内访问质量很差，时好时坏。绑了自己的域名才有稳定入口。
+
+绑完顺手做两件事：
+
+1. 同一个页面确认「Always Use HTTPS」是开的（省一次跳转往返）
+2. 如果域名解析是「仅 DNS」（灰云），要改成「已代理」（橙云），否则不走 Cloudflare 边缘
+
+## 十、验收清单
+
+装完逐项打勾，哪项不过回对应章节。
+
+### 基础
+
+- [ ] 能打开首页，不是 502 / 522
+- [ ] 登录页能正常渲染（不是白屏）
+- [ ] 用站长账号能登进去
+- [ ] 首页有海报（说明 `INIT_CONFIG` 或后台源已配）
+- [ ] 浏览器地址栏是自定义域名，不是 `workers.dev`
+
+### 数据（最容易漏）
+
+- [ ] `SELECT sql FROM sqlite_master WHERE name='play_records'` 里有 `line TEXT`
+- [ ] `SELECT username, role FROM users WHERE role='owner'` 有你
+- [ ] 播放一部剧 20 秒，回首页刷新，「继续观看」出现
+- [ ] **再刷新一次**，「继续观看」还在（这一步才验证写入成功，不是前端缓存）
+- [ ] `SELECT COUNT(*) FROM play_records` 数字不为 0
+
+### 功能
+
+- [ ] 搜索能出结果（可能慢，但要有结果）
+- [ ] 点进详情页，选集列表正常
+- [ ] 播放能起播
+- [ ] 换源能用
+- [ ] 收藏能加、刷新后还在
+- [ ] 后台能进，能改站点配置并保存成功
+- [ ] 手机浏览器访问正常，底部导航正常
+
+### 已知不可用（不用试）
+
+- [ ] ~~版本面板的「检测上游更新」~~ —— 读本地 `upstream/report.json`，Worker 上没有
+- [ ] ~~封面图走 `image-proxy` 本地缓存~~ —— 依赖 `fs/promises`，Worker 无持久磁盘
+- [ ] ~~离线下载~~ —— 依赖本地目录
+- [ ] ~~后台「数据导入」~~ —— 会清库，别点
+
+## 十一、报错对照表
+
+| 日志/现象 | 原因 | 修法 |
+|---|---|---|
+| 30 秒内 `Process completed with exit code 1`，annotation 只有这一句 | 密钥缺失，多半是 `D1_DATABASE_ID` 放进了 Variables | 挪到 Secrets |
+| `Storage type is d1 but D1_DATABASE_ID secret not set` | 同上 | 同上 |
+| `Cannot overwrite a value (at line N)` / TOML 解析失败 | `wrangler.toml` 里同一个键被写了两次 | 工作流已加去重守卫；还报的话手工删掉重复行 |
+| `no such column: line` | 漏跑 `015_add_line_and_is_invalid.sql` | `ALTER TABLE play_records ADD COLUMN line TEXT;` |
+| `no such column: is_invalid` | 同上 | `ALTER TABLE favorites ADD COLUMN is_invalid INTEGER DEFAULT 0;` |
+| `FOREIGN KEY constraint failed` | 站长不在 `users` 表 | 第六节第 ② 条 |
+| `D1_ERROR: no such table: xxx` | 库名不对，或迁移跑到了另一个库 | 核对 `wrangler.toml` 的 `database_name` 和 D1 实际库名 |
+| 播放记录写完就消失，`COUNT(*)` 一直是 0 | 缺列 + 外键，两个都要修 | 第六节两条都做 |
+| 部署成功但页面 500 | 多半是 `image-proxy` 或版本面板的 `fs` 调用 | 见「已知不可用」 |
+| `workers.dev` 打不开 | 国内访问质量问题 | 绑自定义域名 |
+| 首页要 1 秒以上 | 免费版 + 境外节点，见第十二节 | 这是天花板，优化不出质变 |
+
+## 十二、性能和限制（如实说明）
 
 同一份代码分别打两条线路，从国内实测：
 
 | 请求 | Cloudflare 免费版 | VPS |
 |---|---|---|
 | 首页跳转 | 0.84s | 0.10s |
-| 登录页（SSR 22KB） | 1.50s | 0.09s |
-| 空接口（直接 401） | 0.58s | — |
+| 登录页（SSR 22KB HTML） | 1.50s | 0.09s |
+| 空接口（直接返回 401） | 0.58s | — |
 
-两个原因：① 免费版按网络出口自动选机房，实测有落到 `SJC`（圣何塞）的情况，跨太平洋一个来回 150ms+；② 页面是 Worker 现场 SSR，不是常驻进程直接吐缓存。
+两个原因，都不是配置能解决的：
 
-**这不是配置问题，优化不出来**。免费版的定位是「不花钱能跑」，主站还得留在 VPS。
+1. **请求可能被调度到境外节点**。免费版按网络出口自动选机房，实测有落到 `SJC`（圣何塞）的情况。想自查落在哪：F12 → Network → 任一请求 → Response Headers → `cf-ray` 末尾三字母（`HKG` 香港 / `SIN` 新加坡 / `NRT` 东京 / `LAX` 洛杉矶 / `SJC` 圣何塞）
+2. **页面是 Worker 现场 SSR 生成**，不是常驻进程直接吐缓存
+3. **D1 每次查询一次往返**，首页十几次查询会叠加。库建在北美的话这条会被放大
 
-### 顺带结论
+Cloudflare 免费额度：
 
-- `workers.dev` 域名国内访问质量差，务必绑自定义域名
-- `api/image-proxy` 依赖本地磁盘（`fs/promises`），Worker 没有持久文件系统，封面会降级为直连原图，已知限制
-- 版本面板的「检测上游更新」读 `upstream/report.json`，Worker 上没有这个文件，CF 侧不可用
+| 项 | 额度 | 我们用了多少 |
+|---|---|---|
+| Workers 请求 | 10 万次/天 | 个人站远不到 |
+| Worker 单次 CPU | 10ms | 搜索时容易撞墙 |
+| Worker 体积 | 未压缩 64 MiB | 9.5 MiB |
+| 静态资源 | 2 万文件/单文件 25 MiB | 229 个文件 |
+
+**结论**：免费版的定位是「不花钱能跑」，不是「和 VPS 一样快」。主站留 VPS，这条线当灾备和异地入口。
+
+## 十三、日常维护
+
+### 改了代码要重新上线
+
+1. 推代码到 `main`
+2. Actions → `Deploy to Cloudflare` → Run workflow
+3. 等 3-5 分钟
+
+工作流不会自动触发，别指望推代码就上线。
+
+### 改站点配置
+
+两种方式：
+
+- 后台页面改（推荐，会主动刷新进程内缓存）
+- 改 `INIT_CONFIG` secret 后重新部署
+
+### 改 D1 里的数据
+
+D1 控制台直接执行 SQL，或者用仓库里的脚本：
+
+```bash
+# 从 VPS 导一份最新数据，生成 SQL
+bash scripts/d1-export.sh
+
+# 灌进 D1（本地有 node 环境）
+npx wrangler d1 execute moontvplus --remote --file=d1-seed.sql
+```
+
+或者上传文件：D1 → 概览 → Import into database。
+
+### 全自动同步
+
+```bash
+bash scripts/d1-sync.sh --setup   # 填 Token / Account ID / Database ID，之后每天 04:45 自动推
+```
+
+详见 README 的「数据迁移」一节。
+
+### 看运行时日志
+
+Workers & Pages → `moontv-plus` → Logs → 实时日志。**排查写入失败就看这里**，`D1Storage.setPlayRecord error:` 后面会带 SQL 报错原文。
+
+## 十四、和上游教程的差异（收藏夹里的那条不算数）
+
+你按上游 README 那节走的，会和这套有几个不同，列出来免得对不上：
+
+| 项 | 上游 README | 我们这套 |
+|---|---|---|
+| 存储 | 推荐 Upstash Redis | **D1**（少注册一个账号，额度更宽） |
+| 建表 | **没写这一步** | 工作流自动跑 15 个迁移，手工建库必须自己跑 |
+| 站长记录 | 没提 | 必须有 `users` 行，否则外键全挂 |
+| 变量去重 | 没处理 | 已有同名键会跳过，不会 TOML 重复 |
+| 库名 | 硬编码 | 从 `wrangler.toml` 动态读 |
+| 上线检查 | 无 | 有 Preflight，开跑先打印密钥状态 |
+
+**一句话**：上游那节是「能跑起来的参考」，这份是「跑起来之后还能用的手册」。
