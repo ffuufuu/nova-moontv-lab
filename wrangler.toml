@@ -13,8 +13,8 @@ binding = "ASSETS"
 # D1 数据库绑定
 [[d1_databases]]
 binding = "DB"
-database_name = "moontvplus"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_name = "moontv"
+database_id = "a661be51-6f02-4d4d-84f2-45ae6960c804"
 
 # 观影室的 Durable Object。
 # 单个 hub DO 装下所有房间：客户端是先建连、后 emit room:create/join，
@@ -42,3 +42,5 @@ BUILD_TARGET = "cloudflare"
 CRON_WAIT_FOR_COMPLETION = "true"
 # 存储类型：CF 上必须用 D1（运行时也要有，供 SSR / API 路由读取）
 NEXT_PUBLIC_STORAGE_TYPE = "d1"
+USERNAME = "your-username"
+PASSWORD = "your-password"

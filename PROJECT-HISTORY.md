@@ -206,6 +206,34 @@ v2 的做法：
 - **访问门禁**：站点无 `PASSWORD` 环境变量时只出「安全合规配置警告」页，运行时变量配好并重新部署后放行；后台 `/admin` 在存储类型非 `localstorage` 时才显示入口。
 - 站点：`xxx.workers.dev`、`Worker备用域名`。
 
+### 2026-12-10 · CF 线路抢救：全站 500 的根因 + AxisNow 优选把额度吃光
+
+另一台 CF 账号（`你的邮箱`）上的第二条 CF 线路（zone `你的根域名`、Worker `moontv-plus`、自定义域 `Worker备用域名`、D1 `moontv`）上线后全站 `Application error: a server-side exception has occurred (Digest: 182326622)`：静态资源 200，`/`、`/login`、`/register`、`/warning` 全 500。
+
+**定位**：直接从 CF API 拉线上产物（`GET /accounts/{a}/workers/scripts/moontv-plus/content/v2`，multipart 剥边界后约 10MB）反查编译结果 —— `src/lib/db.ts` 被折叠成 `let y=null; function S(){return y||(y=null),y}`，整个包搜不到 `Using Cloudflare D1 database`。结论：**构建期没有 `NEXT_PUBLIC_STORAGE_TYPE=d1`**，`createStorage()` 被摇树成 null，`getStorage()` 永远返回 null，`loadRegistry()` 里 `getGlobalValue` 空指针 → SSR 全崩。错误栈佐证：`at o.getGlobalValue → at loadRegistry → at listEnabledSourceScripts`。
+
+连带两个坑：Worker 上**根本没有 D1 绑定**（`wrangler.toml` 的 `database_id` 还是占位符 `REPLACE_WITH_YOUR_D1_DATABASE_ID`）；D1 库是空的，15 个迁移一个没跑。
+
+**修复（五步，均已生效）**：
+
+1. `wrangler d1 execute --remote --file=` 跑完 001–015（014 报 `duplicate column name: latest_chapter_id` 属幂等，跳过即可），最终 25 张表；
+2. 补站长行 `站长账号 / role=owner`；
+3. 用 API 给 Worker 补 `DB` 绑定 —— **PATCH settings 必须 `multipart/form-data`，JSON 一律 415**；原有 bindings（`ASSETS`、`WATCH_ROOM`、三个文本变量）必须原样带上，漏一个就把观影室弄挂；
+4. `wrangler.toml` 填真实 `database_id`，`[vars]` 补 `USERNAME` / `PASSWORD`（不补的话 deploy 会把登录变量冲掉，一直跳 `/warning`）；
+5. `NEXT_PUBLIC_STORAGE_TYPE=d1 BUILD_TARGET=cloudflare pnpm build:cloudflare` + `wrangler deploy`。
+
+验收：`/login` `/register` `/warning` 200；带 cookie 的 `/` `/douban` `/search?q=流浪地球` `/admin` 全 200；Workers Logs 无 error。
+
+---
+
+**同一天的第二件事：AxisNow 优选把额度吃光**
+
+- 现象：Zone 近 1 小时 6,908 次请求，其中 **`/` 返回 307 的 6,205 次（约 100 次/分钟）**；UA 是 `…Chrome/114.0.5735.199… PulseNode/1.0`，来自 15+ 个大陆 IP —— AxisNow 的拨测探针在打首页。`/` 未登录被中间件 307 跳 `/login`，**不可缓存，每次都真进 Worker**。
+- 关键认知：**Cloudflare 只对进入 Worker 的请求计费，静态资源「free and unlimited」**；AxisNow 的拨测额度按它自己发起的探测次数算，跟探测 URL 指哪儿**无关**。
+- 处理：仓库加 `public/probe.txt`（内容 `ok\n`，3 字节）并把拨测 URL 从 `https://Worker备用域名/` 换成 `/probe.txt`；删掉死目标 `优选域名A`（CNAME 无法解析、可用性 0%）；联通线从 6 个目标收到 2 个（`优选域名C` + `优选域名B`），其余 4 个在联通网络下只有 62–63% 可用，留着白烧探测。
+- 效果：`/` 的 307 **从 326 次/分钟降到 0**；`/probe.txt` 承接 274 次/分钟且全部免费；Worker 5 分钟只被调用 19 次。当天累计 11,764 / 100,000。
+- **拨测间隔改不了**：AxisNow「拨测设置 → 高级设置」里只有异常判定（500–599 / 首字节 >5000ms / TCP >5000ms / 异常超 50% / 连续 3 轮），没有间隔选项，固定「每 60 秒一轮」。所以省探测只能减目标数量。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
@@ -225,6 +253,8 @@ v2 的做法：
 | v1.6.5 | 2026-11-23 | `33a0698` | #86（8m17s） | 换源按集号对齐、集数不够退最后一集并提示；源排序加「最近 6 小时成功过」加权 |
 | v1.6.6 | 2026-11-23 | `def4323` | #87（11m47s） | 搜索响应按源截断（1.03MB→302KB、536→120 条）；源健康分持久化到 kvrocks，重启不丢；弹幕请求失败 60 秒短路 |
 | v1.7.0 | 2026-12-04 | `63ffc91` | CF Git 构建 | 加开 Cloudflare Workers 免费版线路：D1 存储 + OpenNext + Git 自动构建；构建期强制注入 `NEXT_PUBLIC_STORAGE_TYPE=d1`（修掉播放记录只存本地浏览器、D1 数据读不到）；正式站 194 条观看记录迁入 D1 |
+
+> 2026-12-10 的 CF 线路修复（D1 绑定 / 迁移 / 构建期变量 / `probe.txt`）属**部署侧抢修**，没动运行代码、Docker 正式站也没受影响，按第四节规则五**不占版本号**；站内仍显示 `v1.7.0`。等下一次真改了业务代码再一起递进。
 
 ---
 
@@ -272,6 +302,10 @@ v2 的做法：
 9. **上游合并后 `sync/*` 必须先提交再跑脚本**：`git reset --hard` 会把 sftp 上传未提交的 `sync/*` 一起回滚，导致脚本“莫名其妙变回旧版”。
 10. **基线有两份来源会打架**：`check.py` 原先被 `/opt/upstream-check/base.txt`、`base-version.txt` 强覆盖；现在已改为 `sync/upstream-state.json` 优先，两个 txt 只做兜底。合并后记得同步 state.json。
 11. **`package.json` 的 version 还没跟上 1.6.0**（仍是 1.5.1，`version.ts`/`VERSION.txt` 已是 1.6.0）。因为改它就会触发一次构建，先留到下一次真实改动一起推，别单独为它跑一次 CI。
+12. **`workers.dev` 在云主机上不通**（curl 30 秒超时），CF 线路的一切自测都走自定义域 `Worker备用域名`。反过来，`/accounts/{a}/workers/scripts/{name}/content/v2` 拉下来的线上产物是「线上到底编译出了什么」的唯一可靠证据 —— 比反复重新构建去猜快得多（这次就是靠它一眼看出 `getStorage()` 被摇成 null）。
+13. **改 Worker 绑定必须 `multipart/form-data`**：`PATCH /workers/scripts/{name}/settings` 用 JSON 会 415；而且要把原有 bindings 全部带上（`ASSETS`、`WATCH_ROOM` 漏了就是白屏 / 观影室挂），文本变量也一并原样回填。
+14. **新增的静态文件要放进 `public/` 再 build**，别只往 `.open-next/assets/` 里拷 —— 后者是产物目录，下一次构建就被覆盖；`probe.txt` 一丢，AxisNow 拨测全 404，优选直接判全挂。
+15. **`npx wrangler` 会间歇性 `not found`**（npx 缓存被清），装全局最稳：`npm i -g wrangler@4.60.0`，可执行文件在 `~/.npm-global/bin/wrangler`。
 
 ---
 
