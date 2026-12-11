@@ -16,6 +16,13 @@ import {
 import { isAnimeCategoryText } from '@/lib/anime-keyword-expr';
 import { createAnime4KRenderer } from '@/lib/anime4k';
 import { createCASRenderer } from '@/lib/cas-sharpen';
+import {
+  probeSourceUrls,
+  isProbeableUrl,
+  formatBandwidth,
+  isOverstatedResolution,
+  type SourceQualityResult,
+} from '@/lib/source-probe';
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import {
   clearDanmakuCacheByTitle,
@@ -605,9 +612,12 @@ function PlayPageClient() {
   const anime4kScaleRef = useRef(anime4kScale);
 
   // 画质锐化（WebGL2，轻量）状态
-  const [sharpenEnabled, setSharpenEnabled] = useState<boolean>(() => {
+  // 默认关闭：每次打开页面都是关的，只有本次会话里手动开了才会在换集后自动重挂
+  const [sharpenEnabled, setSharpenEnabled] = useState<boolean>(false);
+  const sharpenSessionRef = useRef<boolean>(false);
+  const [deblockEnabled, setDeblockEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('enable_sharpen') === 'true';
+      return localStorage.getItem('enable_deblock') === 'true';
     }
     return false;
   });
@@ -621,6 +631,37 @@ function PlayPageClient() {
   const sharpenRef = useRef<any>(null);
   const sharpenEnabledRef = useRef(sharpenEnabled);
   const sharpenStrengthRef = useRef(sharpenStrength);
+  const deblockEnabledRef = useRef(deblockEnabled);
+
+  // 画质风格 / 实时指标 / 源画质雷达
+  const [pictureStyle, setPictureStyle] = useState<'original' | 'clear' | 'cinema'>(() => {
+    if (typeof window !== 'undefined') {
+      const v = localStorage.getItem('picture_style');
+      if (v === 'clear' || v === 'cinema' || v === 'original') return v;
+    }
+    return 'original';
+  });
+  const pictureStyleRef = useRef(pictureStyle);
+  const [showLiveStat, setShowLiveStat] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('enable_live_stat') === 'true';
+    }
+    return false;
+  });
+  const showLiveStatRef = useRef(showLiveStat);
+  const [liveStat, setLiveStat] = useState<{
+    width: number;
+    height: number;
+    bitrate: number;
+    fps: number;
+    dropped: number;
+  } | null>(null);
+  const liveBitrateRef = useRef<number>(0);
+
+  const [qualityPanelOpen, setQualityPanelOpen] = useState(false);
+  const [qualityProbing, setQualityProbing] = useState(false);
+  const [qualityMap, setQualityMap] = useState<Record<string, SourceQualityResult>>({});
+  const qualityMapRef = useRef<Record<string, SourceQualityResult>>({});
 
   useEffect(() => {
     anime4kEnabledRef.current = anime4kEnabled;
@@ -631,7 +672,62 @@ function PlayPageClient() {
   useEffect(() => {
     sharpenEnabledRef.current = sharpenEnabled;
     sharpenStrengthRef.current = sharpenStrength;
-  }, [sharpenEnabled, sharpenStrength]);
+    deblockEnabledRef.current = deblockEnabled;
+  }, [sharpenEnabled, sharpenStrength, deblockEnabled]);
+
+  useEffect(() => {
+    pictureStyleRef.current = pictureStyle;
+  }, [pictureStyle]);
+
+  useEffect(() => {
+    showLiveStatRef.current = showLiveStat;
+  }, [showLiveStat]);
+
+  // 实时画质指标：分辨率 / 码率 / 帧率 / 掉帧，每秒刷新一次
+  useEffect(() => {
+    if (!showLiveStat) {
+      setLiveStat(null);
+      return;
+    }
+    let lastFrames = 0;
+    let lastAt = 0;
+    const timer = window.setInterval(() => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!video) return;
+
+      let bitrate = liveBitrateRef.current;
+      const hls = (video as unknown as { hls?: { levels?: unknown[]; currentLevel?: number } }).hls;
+      if (hls && Array.isArray(hls.levels) && typeof hls.currentLevel === 'number' && hls.currentLevel >= 0) {
+        const level = hls.levels[hls.currentLevel] as { bitrate?: number } | undefined;
+        if (level?.bitrate) bitrate = Number(level.bitrate);
+      }
+
+      const now = performance.now();
+      const quality = typeof video.getVideoPlaybackQuality === 'function'
+        ? video.getVideoPlaybackQuality()
+        : null;
+      const total = quality?.totalVideoFrames || 0;
+      let fps = 0;
+      if (lastAt > 0 && total >= lastFrames && now > lastAt) {
+        fps = Math.round(((total - lastFrames) * 1000) / (now - lastAt));
+      }
+      lastFrames = total;
+      lastAt = now;
+
+      setLiveStat({
+        width: video.videoWidth,
+        height: video.videoHeight,
+        bitrate,
+        fps: Math.max(0, Math.min(fps, 144)),
+        dropped: quality?.droppedVideoFrames || 0,
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [showLiveStat]);
+
+  useEffect(() => {
+    qualityMapRef.current = qualityMap;
+  }, [qualityMap]);
 
   // 检测WebGPU支持
   useEffect(() => {
@@ -2580,6 +2676,24 @@ function PlayPageClient() {
   const activeNetdiskHlsPlaybackModeRef =
     useRef<NetdiskHlsPlaybackMode | null>(null);
   const activeNativeHlsAdBlockRef = useRef<boolean | null>(null);
+  // 画质风格：纯 CSS filter，GPU 合成，基本零开销
+  const PICTURE_FILTERS: Record<'original' | 'clear' | 'cinema', string> = {
+    original: 'none',
+    clear: 'contrast(1.08) saturate(1.08) brightness(1.01)',
+    cinema: 'contrast(1.12) saturate(1.04) brightness(0.97)',
+  };
+  const applyPictureStyle = (style?: 'original' | 'clear' | 'cinema') => {
+    const target = style || pictureStyleRef.current;
+    const filter = PICTURE_FILTERS[target] || 'none';
+    const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+    if (video) video.style.filter = filter;
+    [anime4kRef.current?.canvas, sharpenRef.current?.canvas].forEach(
+      (canvas: HTMLCanvasElement | undefined) => {
+        if (canvas) canvas.style.filter = filter;
+      }
+    );
+  };
+
   const syncAnime4KCanvasFlip = (flip?: string) => {
     const currentFlip = flip || artPlayerRef.current?.flip || 'normal';
     const transform =
@@ -5224,6 +5338,7 @@ function PlayPageClient() {
         video,
         canvas: outputCanvas,
         strength: sharpenStrengthRef.current,
+        deblock: deblockEnabledRef.current ? 0.4 : 0,
         onPerfDrop: () => {
           void (async () => {
             await cleanupSharpen();
@@ -5248,6 +5363,7 @@ function PlayPageClient() {
 
       sharpenRef.current = { controller, canvas: outputCanvas };
       syncAnime4KCanvasFlip();
+      applyPictureStyle();
 
       if (artPlayerRef.current) {
         artPlayerRef.current.notice.show = '画质锐化已开启';
@@ -5304,10 +5420,25 @@ function PlayPageClient() {
         await cleanupSharpen();
       }
       setSharpenEnabled(enabled);
+      sharpenSessionRef.current = enabled;
       localStorage.setItem('enable_sharpen', String(enabled));
     } catch (err) {
       console.error('切换锐化状态失败:', err);
     }
+  };
+
+  const toggleDeblock = async (enabled: boolean) => {
+    setDeblockEnabled(enabled);
+    localStorage.setItem('enable_deblock', String(enabled));
+    if (sharpenRef.current?.controller?.setDeblock) {
+      sharpenRef.current.controller.setDeblock(enabled ? 0.4 : 0);
+    }
+  };
+
+  const changePictureStyle = (style: 'original' | 'clear' | 'cinema') => {
+    setPictureStyle(style);
+    localStorage.setItem('picture_style', style);
+    applyPictureStyle(style);
   };
 
   const changeSharpenStrength = async (strength: number) => {
@@ -6275,6 +6406,75 @@ function PlayPageClient() {
   };
 
   // 处理换源
+  // ===== 源画质雷达：测出每个源当前这一集的真实码率 =====
+  const collectProbeTargets = () => {
+    const sources = availableSourcesRef.current || [];
+    return sources
+      .map((item) => {
+        const episode = item.episodes?.[currentEpisodeIndex];
+        return {
+          source: item.source,
+          id: item.id,
+          title: item.title,
+          url: typeof episode === 'string' ? episode : '',
+        };
+      })
+      .filter((item) => isProbeableUrl(item.url));
+  };
+
+  const runQualityProbe = async () => {
+    const targets = collectProbeTargets();
+    if (targets.length === 0) {
+      setToast({
+        message: '这一集没有可直接探测的直链源',
+        type: 'info',
+        onClose: () => setToast(null),
+      });
+      return;
+    }
+
+    setQualityProbing(true);
+    try {
+      const results = await probeSourceUrls(targets.map((item) => item.url));
+      const next: Record<string, SourceQualityResult> = {};
+      targets.forEach((item, index) => {
+        const result = results[index];
+        if (result) next[`${item.source}|${item.id}`] = result;
+      });
+      setQualityMap(next);
+    } catch (err) {
+      console.error('源画质探测失败:', err);
+      setToast({
+        message: '探测失败：' + (err instanceof Error ? err.message : '未知错误'),
+        type: 'error',
+        onClose: () => setToast(null),
+      });
+    } finally {
+      setQualityProbing(false);
+    }
+  };
+
+  const openQualityPanel = async () => {
+    setQualityPanelOpen(true);
+    await runQualityProbe();
+  };
+
+  const switchToBestSource = async () => {
+    const sources = availableSourcesRef.current || [];
+    let best: { source: string; id: string; title: string; bandwidth: number } | null = null;
+    sources.forEach((item) => {
+      const quality = qualityMapRef.current[`${item.source}|${item.id}`];
+      const bandwidth = quality?.best?.bandwidth || 0;
+      if (bandwidth > 0 && (!best || bandwidth > best.bandwidth)) {
+        best = { source: item.source, id: item.id, title: item.title, bandwidth };
+      }
+    });
+    if (!best) return;
+    const target = best as { source: string; id: string; title: string };
+    setQualityPanelOpen(false);
+    await handleSourceChange(target.source, target.id, target.title || videoTitle);
+  };
+
   const handleSourceChange = async (
     newSource: string,
     newId: string,
@@ -8123,6 +8323,11 @@ function PlayPageClient() {
                 lowLatencyMode: false,
                 autoStartLoad: true,
 
+                /* 画质相关：不按播放器尺寸限制可选码率档位 */
+                capLevelToPlayerSize: false,
+                // 初始带宽估计给高一点，避免起播先落低清再往上爬
+                abrEwmaDefaultEstimate: 4000000,
+
                 /* 缓冲/内存相关 - 根据用户设置的缓冲策略动态调整 */
                 maxBufferLength: bufferConfig.maxBufferLength, // 前向缓冲长度
                 backBufferLength: bufferConfig.backBufferLength, // 已播放内容保留长度
@@ -8191,6 +8396,62 @@ function PlayPageClient() {
                 // 记录该标题可用源，下次进来自动复用
                 saveSourceMemory(videoTitleRef.current || videoTitle, currentSourceRef.current as string);
                 console.log('[HLS] Manifest解析完成');
+
+                // 起播直接上最高画质档位：按码率排序，HEVC/AV1 给一点加权。
+                // 只设 startLevel，之后仍交给 ABR，网络撑不住会自动降。
+                try {
+                  const levels = ((hls as any).levels || []) as Array<any>;
+                  const canPlayCodec = (codec: string) => {
+                    try {
+                      return (
+                        typeof MediaSource !== 'undefined' &&
+                        MediaSource.isTypeSupported(`video/mp4; codecs="${codec}"`)
+                      );
+                    } catch {
+                      return false;
+                    }
+                  };
+                  if (levels.length > 0) {
+                    let bestIdx = 0;
+                    let bestScore = -1;
+                    levels.forEach((level, idx) => {
+                      const bitrate = Number(level?.bitrate) || 0;
+                      const codec = String(level?.videoCodec || level?.attrs?.CODECS || '').toLowerCase();
+                      let bonus = 1;
+                      if (/hvc1|hev1/.test(codec) && canPlayCodec('hvc1.1.6.L93.B0')) bonus = 1.15;
+                      else if (/av01/.test(codec) && canPlayCodec('av01.0.08M.08')) bonus = 1.2;
+                      const score = bitrate * bonus;
+                      if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = idx;
+                      }
+                    });
+                    try {
+                      (hls as any).startLevel = bestIdx;
+                    } catch {
+                      /* ignore */
+                    }
+                    const chosen = levels[bestIdx];
+                    if (chosen?.bitrate) liveBitrateRef.current = Number(chosen.bitrate);
+                  }
+                } catch (levelError) {
+                  console.warn('[HLS] 选择画质档位失败:', levelError);
+                }
+
+                // 单码率清单拿不到 hls.levels，用服务端探测补一次真实码率
+                if (!liveBitrateRef.current) {
+                  void (async () => {
+                    try {
+                      const [probe] = await probeSourceUrls([url]);
+                      const best = probe?.best;
+                      if (best?.bandwidth) {
+                        liveBitrateRef.current = best.bandwidth;
+                      }
+                    } catch {
+                      /* 探测失败不影响播放 */
+                    }
+                  })();
+                }
 
                 const player = artPlayerRef.current;
                 if (video.paused && (player?.option.autoplay || player?.loading)) {
@@ -8514,6 +8775,64 @@ function PlayPageClient() {
               onSelect: async function (item: any) {
                 await changeSharpenStrength(parseFloat(item.value));
                 return item.html;
+              },
+            },
+            {
+              name: '深度去块',
+              html: '深度去块',
+              tooltip: '先压掉低码率的压缩块，再锐化才干净',
+              switch: deblockEnabledRef.current,
+              onSwitch: async function (item: any) {
+                const newVal = !item.switch;
+                await toggleDeblock(newVal);
+                return newVal;
+              },
+            },
+            {
+              name: '画质风格',
+              html: '画质风格',
+              selector: [
+                {
+                  html: '原色',
+                  value: 'original',
+                  default: pictureStyleRef.current === 'original',
+                },
+                {
+                  html: '清晰',
+                  value: 'clear',
+                  default: pictureStyleRef.current === 'clear',
+                },
+                {
+                  html: '影院',
+                  value: 'cinema',
+                  default: pictureStyleRef.current === 'cinema',
+                },
+              ],
+              onSelect: function (item: any) {
+                changePictureStyle(item.value);
+                return item.html;
+              },
+            },
+            {
+              name: '实时画质指标',
+              html: '实时画质指标',
+              tooltip: '显示分辨率 / 实测码率 / 帧率 / 掉帧',
+              switch: showLiveStatRef.current,
+              onSwitch: function (item: any) {
+                const newVal = !item.switch;
+                setShowLiveStat(newVal);
+                localStorage.setItem('enable_live_stat', String(newVal));
+                return newVal;
+              },
+            },
+            {
+              name: '源画质雷达',
+              html: '源画质雷达',
+              tooltip: '测出每个源这一集的真实码率',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#ffffff" stroke-width="2"/><path d="M12 12l4-3" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="#ffffff"/></svg>',
+              onClick: function () {
+                void openQualityPanel();
+                return '正在探测各源…';
               },
             },
             {
@@ -9339,8 +9658,9 @@ function PlayPageClient() {
           setPlayerReady(true);
           console.log('[PlayPage] Player ready, triggering sync setup');
 
-          // 换集/换源会重建播放器，锐化需要重新挂载
-          if (sharpenEnabledRef.current) {
+          // 画质风格与锐化都要在新播放器上重挂（锐化只在本次会话开过时才恢复）
+          applyPictureStyle();
+          if (sharpenSessionRef.current) {
             window.setTimeout(() => {
               void initSharpen();
             }, 300);
@@ -11351,6 +11671,29 @@ function PlayPageClient() {
                   className='bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
                 ></div>
 
+                {/* 实时画质指标 */}
+                {showLiveStat && liveStat && (
+                  <div className='pointer-events-none absolute top-2 left-2 z-[400] rounded-md bg-black/60 px-2 py-1 text-[11px] leading-4 text-white/90 font-mono tabular-nums'>
+                    {liveStat.height
+                      ? `${liveStat.width}×${liveStat.height}`
+                      : '—'}
+                    <span className='mx-1 text-white/30'>|</span>
+                    {formatBandwidth(liveStat.bitrate)}
+                    {liveStat.fps > 0 && (
+                      <>
+                        <span className='mx-1 text-white/30'>|</span>
+                        {liveStat.fps}fps
+                      </>
+                    )}
+                    {liveStat.dropped > 0 && (
+                      <>
+                        <span className='mx-1 text-white/30'>|</span>
+                        掉{liveStat.dropped}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {/* 换源加载蒙层 */}
                 {(isVideoLoading || videoError) && (
                   <div className='absolute inset-0 bg-black/85 backdrop-blur-sm rounded-xl flex items-center justify-center z-[500] transition-all duration-300'>
@@ -12444,6 +12787,140 @@ function PlayPageClient() {
       </div>
 
       {/* Toast通知 */}
+      {/* 源画质雷达 */}
+      {qualityPanelOpen && (
+        <div
+          className='fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-black/60 px-3 pb-4 sm:pb-0'
+          onClick={() => setQualityPanelOpen(false)}
+        >
+          <div
+            className='w-full max-w-lg max-h-[80vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden'
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className='flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-zinc-700'>
+              <div>
+                <div className='text-base font-semibold text-gray-900 dark:text-gray-100'>
+                  源画质雷达
+                </div>
+                <div className='text-xs text-gray-500 dark:text-gray-400 mt-0.5'>
+                  第 {currentEpisodeIndex + 1} 集 · 按实测码率排序，不是按分辨率
+                </div>
+              </div>
+              <button
+                type='button'
+                onClick={() => setQualityPanelOpen(false)}
+                className='w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-zinc-800'
+                aria-label='关闭'
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className='flex-1 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800'>
+              {(() => {
+                const rows = availableSources
+                  .map((item) => {
+                    const quality = qualityMap[`${item.source}|${item.id}`];
+                    const best = quality?.best;
+                    const episode = item.episodes?.[currentEpisodeIndex];
+                    const episodeUrl = typeof episode === 'string' ? episode : '';
+                    return {
+                      key: `${item.source}|${item.id}`,
+                      title: item.title,
+                      source: item.source,
+                      id: item.id,
+                      bandwidth: best?.bandwidth || 0,
+                      height: best?.height || 0,
+                      probed: !!quality?.ok,
+                      probeable: isProbeableUrl(episodeUrl),
+                      isCurrent:
+                        item.source === currentSource && item.id === currentId,
+                    };
+                  })
+                  .sort((a, b) => {
+                    if (b.bandwidth !== a.bandwidth) return b.bandwidth - a.bandwidth;
+                    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+                    return 0;
+                  });
+
+                if (rows.length === 0) {
+                  return (
+                    <div className='px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400'>
+                      没有可用源
+                    </div>
+                  );
+                }
+
+                return rows.map((row) => (
+                  <button
+                    key={row.key}
+                    type='button'
+                    onClick={() => {
+                      setQualityPanelOpen(false);
+                      void handleSourceChange(row.source, row.id, row.title);
+                    }}
+                    className={`w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-zinc-800/60 ${
+                      row.isCurrent ? 'bg-blue-50/70 dark:bg-blue-500/10' : ''
+                    }`}
+                  >
+                    <div className='flex-1 min-w-0'>
+                      <div className='text-sm font-medium text-gray-900 dark:text-gray-100 truncate flex items-center gap-2'>
+                        {row.source}
+                        {row.isCurrent && (
+                          <span className='shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-blue-500 text-white'>
+                            正在播放
+                          </span>
+                        )}
+                        {row.probed &&
+                          isOverstatedResolution(row.height, row.bandwidth) && (
+                            <span className='shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-white'>
+                              虚标
+                            </span>
+                          )}
+                      </div>
+                      <div className='text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5'>
+                        {row.title || '—'}
+                      </div>
+                    </div>
+                    <div className='shrink-0 text-right'>
+                      <div className='text-sm font-mono tabular-nums text-gray-900 dark:text-gray-100'>
+                        {row.probed
+                          ? formatBandwidth(row.bandwidth)
+                          : row.probeable
+                            ? '未测'
+                            : '非直链'}
+                      </div>
+                      <div className='text-[11px] text-gray-400 mt-0.5'>
+                        {row.probed && row.height ? `${row.height}p` : ' '}
+                      </div>
+                    </div>
+                  </button>
+                ));
+              })()}
+            </div>
+
+            <div className='flex items-center gap-2 px-4 py-3 border-t border-gray-200 dark:border-zinc-700'>
+              <button
+                type='button'
+                onClick={() => void runQualityProbe()}
+                disabled={qualityProbing}
+                className='flex-1 h-10 rounded-xl bg-gray-100 dark:bg-zinc-800 text-sm font-medium text-gray-800 dark:text-gray-100 disabled:opacity-60'
+              >
+                {qualityProbing ? '探测中…' : '重新体检'}
+              </button>
+              <button
+                type='button'
+                onClick={() => void switchToBestSource()}
+                disabled={qualityProbing}
+                className='flex-1 h-10 rounded-xl bg-blue-500 text-sm font-medium text-white disabled:opacity-60'
+              >
+                切到最高码率
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {toast && <Toast {...toast} />}
 
       <input

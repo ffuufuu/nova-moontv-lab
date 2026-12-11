@@ -533,3 +533,14 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **交互**：播放器设置新增「画质锐化」开关与「锐化强度」（轻 0.2 / 标准 0.35 / 强 0.55），状态存 `enable_sharpen` / `sharpen_strength`；与 Anime4K 超分互斥，开一个自动关另一个；换集重建播放器后自动重新挂载。
 - **定位说明**：锐化不增加信息，只提高边缘对比度，主观更「实」。真糊（1080p 标称但码率 1–1.5Mbps）靠它救不回来，仍以换更高码率源为主。
 - 回归：构建通过（`.open-next` 产物含锐化代码），部署版本 `b360c9a8-32bd-483e-8b15-aeedd3fb6e46`，`/login` 200、首页 307、绑定清单 9 项含 USERNAME/PASSWORD secret。
+
+## 2026-12-12 画质六件套（码率路由 / 起播档位 / 风格 / 去块 / 指标 / 雷达）
+
+- **源画质雷达**：新增 `/api/source-probe`（nodejs runtime）。服务端拉 m3u8，解析 `#EXT-X-STREAM-INF` 的 `BANDWIDTH` / `AVERAGE-BANDWIDTH` / `RESOLUTION` / `CODECS`，相对 URI 会补全成绝对地址；支持批量（≤20 个、并发 4）。安全上只放行 http/https、拒绝 localhost 与私网/环回/CGNAT 地址、8 秒超时、512KB 截断，避免变成开放代理。
+- **播放页接入**：设置里新增「源画质雷达」，打开后列出当前集所有直链源的真实码率并排序，标「虚标」（1080p < 2.5Mbps、720p < 1.2Mbps）、「非直链」、「正在播放」，底部两键「重新体检」「切到最高码率」。
+- **起播档位**：hls.js 加 `capLevelToPlayerSize: false` 与 `abrEwmaDefaultEstimate: 4Mbps`；`MANIFEST_PARSED` 里按 `bitrate × 编码加权`（HEVC 1.15、AV1 1.2，且需 `MediaSource.isTypeSupported` 验证）选出最佳档并设 `startLevel`，只影响起播，后续仍走 ABR。
+- **画质风格**：`原色 / 清晰 / 影院` 三档纯 CSS filter（对比度、饱和、亮度微调），同时作用在 video 与叠加画布上，切换零成本。
+- **深度去块**：锐化 shader 增加 `uDeblock`，前置一遍 8 邻域双边平滑（`exp(-d²·60)`，只平滑颜色相近的像素），压掉低码率 8×8 块效应后再锐化；默认关闭。
+- **实时画质指标**：角标显示 `1920×1080 | 4.2Mbps | 60fps | 掉0`，码率优先取 `hls.levels[currentLevel].bitrate`，单码率清单退回服务端探测值。
+- **锐化改为默认关闭**：不再读 `enable_sharpen` 自动开启，只在本次会话手动开过才在换集后自动重挂（`sharpenSessionRef`），刷新页面即回到关闭状态。
+- **回归**：构建通过；部署版本 `4b4a7a91-9558-4e69-9e24-c7a3c05e0971`；`/api/source-probe` 未登录 401（鉴权后才可达）；m3u8 解析用 5 档测试清单验证（最高档 6.22Mbps 识别正确）。

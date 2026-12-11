@@ -10,6 +10,8 @@ export interface CASRendererOptions {
   canvas: HTMLCanvasElement;
   /** 锐化强度，0 ~ 1。0.35 左右是自然档 */
   strength?: number;
+  /** 去块强度，0 ~ 1。0 表示关闭；0.35 左右能明显压掉低码率块效应 */
+  deblock?: number;
   /** 单帧处理耗时预算（毫秒），持续超出则触发 onPerfDrop */
   budgetMs?: number;
   /** 性能不足时的回调，调用方应据此自动关闭 */
@@ -21,6 +23,7 @@ export interface CASRendererOptions {
 export interface CASRendererController {
   stop: () => void;
   setStrength: (value: number) => void;
+  setDeblock: (value: number) => void;
   getAverageCost: () => number;
 }
 
@@ -34,6 +37,7 @@ void main() {
 }`;
 
 // 对比度自适应锐化：平坦区域几乎不动，细节区域才加压，末尾夹回邻域范围防止白边
+// uDeblock > 0 时先做一遍双边平滑，把 8×8 压缩块的边界抹掉（只平滑颜色相近的像素，边缘保留）
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
@@ -41,10 +45,38 @@ in vec2 vUV;
 uniform sampler2D uTex;
 uniform vec2 uTexel;
 uniform float uStrength;
+uniform float uDeblock;
 out vec4 outColor;
 
+vec3 deblockPass(vec3 center) {
+  if (uDeblock <= 0.001) return center;
+
+  vec2 t = uTexel;
+  vec3 s0 = texture(uTex, vUV + vec2(-t.x, -t.y)).rgb;
+  vec3 s1 = texture(uTex, vUV + vec2(0.0, -t.y)).rgb;
+  vec3 s2 = texture(uTex, vUV + vec2(t.x, -t.y)).rgb;
+  vec3 s3 = texture(uTex, vUV + vec2(-t.x, 0.0)).rgb;
+  vec3 s4 = texture(uTex, vUV + vec2(t.x, 0.0)).rgb;
+  vec3 s5 = texture(uTex, vUV + vec2(-t.x, t.y)).rgb;
+  vec3 s6 = texture(uTex, vUV + vec2(0.0, t.y)).rgb;
+  vec3 s7 = texture(uTex, vUV + vec2(t.x, t.y)).rgb;
+
+  vec3 sum = center;
+  float wsum = 1.0;
+  vec3 neighbors[8] = vec3[8](s0, s1, s2, s3, s4, s5, s6, s7);
+  for (int i = 0; i < 8; i++) {
+    float d = distance(neighbors[i], center);
+    float w = exp(-d * d * 60.0);
+    sum += neighbors[i] * w;
+    wsum += w;
+  }
+  return mix(center, sum / wsum, uDeblock);
+}
+
 void main() {
-  vec3 c = texture(uTex, vUV).rgb;
+  vec3 raw = texture(uTex, vUV).rgb;
+  vec3 c = deblockPass(raw);
+
   vec3 n = texture(uTex, vUV + vec2(0.0, -uTexel.y)).rgb;
   vec3 s = texture(uTex, vUV + vec2(0.0, uTexel.y)).rgb;
   vec3 w = texture(uTex, vUV + vec2(-uTexel.x, 0.0)).rgb;
@@ -82,6 +114,7 @@ export function createCASRenderer(options: CASRendererOptions): CASRendererContr
   const { video, canvas } = options;
   const budgetMs = options.budgetMs ?? 13;
   let strength = options.strength ?? 0.35;
+  let deblock = options.deblock ?? 0;
 
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -124,8 +157,10 @@ export function createCASRenderer(options: CASRendererOptions): CASRendererContr
   const uTex = gl.getUniformLocation(program, 'uTex');
   const uTexel = gl.getUniformLocation(program, 'uTexel');
   const uStrength = gl.getUniformLocation(program, 'uStrength');
+  const uDeblock = gl.getUniformLocation(program, 'uDeblock');
   gl.uniform1i(uTex, 0);
   gl.uniform1f(uStrength, strength);
+  gl.uniform1f(uDeblock, deblock);
 
   const texture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
@@ -239,6 +274,11 @@ export function createCASRenderer(options: CASRendererOptions): CASRendererContr
       strength = value;
       gl.useProgram(program);
       gl.uniform1f(uStrength, strength);
+    },
+    setDeblock: (value: number) => {
+      deblock = value;
+      gl.useProgram(program);
+      gl.uniform1f(uDeblock, deblock);
     },
     getAverageCost: () => avgCost,
   };
