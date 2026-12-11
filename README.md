@@ -4,7 +4,7 @@
   <img src="public/logo.png" alt="Nova 影库" width="120">
 </div>
 
-> 🎬 **Nova 影库** 是基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（CC BY-NC-SA 4.0）深度裁剪的个人影视聚合站。上游是「什么都能装」的全家桶，这里是「只留搜索和播放」：砍掉弹幕、漫画、电子书、音乐、私人影库等模块，把搜索与播放的坑逐个填平。
+> 🎬 **Nova 影库** 是基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（CC BY-NC-SA 4.0）二次开发的影视聚合播放器。它在原版基础上裁掉弹幕、漫画、电子书、音乐、私人影库等模块，并强化了多源聚合搜索、播放稳定性与双线路部署。
 
 > ⚠️ 本仓库是个人自用的定制分支，**不持续跟随上游更新**，当前停在 `v1.7.1`。不提供公开服务、不分发镜像、不接受功能请求。
 
