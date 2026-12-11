@@ -10,6 +10,9 @@ const isCloudflare = process.env.CF_PAGES === '1' || process.env.BUILD_TARGET ==
 const isEdgeOne = process.env.EDGEONE_PAGES === '1' || process.env.BUILD_TARGET === 'edgeone';
 const isEdgeBuild = isCloudflare || isEdgeOne;
 
+// libbitsub 静态资源是否已经拷过（只拷一次，避免两个客户端 compiler 并行拷贝打架）
+let libbitsubCopied = false;
+
 // CF 平台固定走 D1 存储。NEXT_PUBLIC_STORAGE_TYPE 必须在这一步就注入，
 // 否则 Next 构建期内联时取不到值，客户端组件会回落到 localstorage ——
 // 表现为「播放进度留不住 / 换设备换域名记录全丢」，且 D1 里的数据前端读不到。
@@ -93,11 +96,17 @@ const createNextConfig = (phase) => {
       // 让浏览器原生加载其 ESM 模块图（play/page.tsx 的 ensureBitsubRenderer）。
       const libbitsubSource = path.join(__dirname, 'node_modules', 'libbitsub');
       const libbitsubTarget = path.join(__dirname, 'public', 'libbitsub');
-      for (const dir of ['dist', 'pkg']) {
-        fs.cpSync(path.join(libbitsubSource, dir), path.join(libbitsubTarget, dir), {
-          recursive: true,
-          filter: (source) => !/\.(d\.ts|map)$/.test(source),
-        });
+      // 注意：客户端 compiler 会被调用两次（现代 JS + 旧版 JS），两份并行跑上面这段拷贝
+      // 时会互相 unlink 对方刚覆盖的文件，报 "Error: , Success ... errno: 0, syscall: 'unlink'"。
+      // public/ 最后是由 Next 整体复制的，这里拷一次就够，用模块级标记保证只跑一次。
+      if (!libbitsubCopied) {
+        libbitsubCopied = true;
+        for (const dir of ['dist', 'pkg']) {
+          fs.cpSync(path.join(libbitsubSource, dir), path.join(libbitsubTarget, dir), {
+            recursive: true,
+            filter: (source) => !/\.(d\.ts|map)$/.test(source),
+          });
+        }
       }
       // dist/ 是面向 bundler 的输出，相对导入不带 .js 扩展名（如 from './wrapper'、
       // import('../../pkg/libbitsub')）；浏览器原生 ESM 不做扩展名补全会 404，
