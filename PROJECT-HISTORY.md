@@ -337,6 +337,25 @@ v2 的做法：
 
 线上版本 `c897bc4b`（前两次 `d894ac60`、`0c0044e6` 是缺 yuc 路由 / 缺配置项的中间态）。回归：`/login` 200、`/probe.txt` 200、`/` 307 → `/login` 正常、`DELETE /api/playrecords` 401（放行到应用层）、`PROPFIND` 仍 403、`workers.dev` 000 不可达、`/api/yuc/schedule` 与 `/api/bangumi/schedule` 均已注册进产物（未登录 401）。
 
+### 2026-12-11 · 仓库拆分：主仓库转私有，lab 作为对外公开面
+
+出于隐私考虑，把私有域名、通知邮箱、站长账号名从 README 与纪事里全部脱敏（18 处），并用 `git filter-repo` 重写了全部 151 个提交。**重写历史不等于清除**：旧 SHA 在 GitHub 上仍可按链接读取，因为 push --force 只让提交变成不可达、不会立刻回收对象。
+
+因此改成双仓库结构：
+
+| 仓库 | 可见性 | 用途 |
+|---|---|---|
+| `ffuufuu/nova-moontv` | 私有 | 自用主仓库，保留 star 与 GHCR 镜像归属 |
+| `ffuufuu/nova-moontv-lab` | 公开 | 对外展示面，历史同样干净 |
+
+两边通过 `remote.origin.pushurl` 绑在一起：`git push origin main` 一次同时推到两个仓库，不用记两条命令。
+
+```bash
+git config --get-all remote.origin.pushurl   # 应看到两行
+```
+
+lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对应 secrets，跑起来只会红叉），需要时再单独开。`docker-compose.yml` 里的镜像仍是 `ghcr.io/ffuufuu/nova-moontv`，与仓库可见性无关，主站拉取不受影响。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
