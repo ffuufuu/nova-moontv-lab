@@ -305,6 +305,38 @@ v2 的做法：
 
 结论：**规则留着无害**（不匹配就不执行，不占 WAF 那 5 条名额），等哪天真觉得封面慢或图裂，把代理方式切成「服务器代理」它立刻开始干活。用户决定先不动，见 8.4 C3。
 
+### 2026-12-11 · v1.7.1：按主题吃上游 v227.2.0（时刻表数据源 + 脚本按需加载）
+
+按「吃上游红利」的口径走，不整包反向合，而是挑主题。上游 `a9f08797`（v227.2.0，12-02）相对我们的基线 `a7263729`（v227.1.0）改了 32 个文件，其中 **tvbox 家族整体跳过**（此前已排除，`tvbox-*`、`TVBoxBridgeAdminComponent`、`admin-video-sources` 一行没动），`UserMenu`/`admin` 这类本地改过的大文件手工合，`version.ts`/`VERSION.txt`/`changelog.ts` 保留自己的。
+
+**主题二：时刻表数据源（anilist / yuc + 自动选择）**
+
+- 新增 `src/lib/anilist-schedule.client.ts`（前端直接打 AniList GraphQL）、`src/lib/yuc-schedule.server.ts`（服务端抓 YUC）、`src/lib/anime-schedule-source.ts`（`resolveAnimeScheduleDataSourceSetting` / `isAnimeScheduleDataSourceSetting`）
+- `BangumiScheduleTimeline.tsx`、`bangumi.client.ts` 本地没动过，整文件对齐上游；`VideoCard` 补 `posterCaption`（时刻表卡片要用，不加编不过）
+- `config.ts`、`admin.types.ts` 是**叠加式**改动：新字段加在本地版本之上，原有配置项一个没覆盖
+
+**主题一：bangumi-proxy 脚本改按需加载**
+
+- 新增 `src/hooks/useBangumiProxyScript.ts`（带单例请求缓存）
+- 之前是进页面就 `fetch('/scripts/bangumi-proxy.worker.js')`，现在点「复制脚本」才加载
+- `admin/page.tsx` 有 2 处冲突，都在 import 块：按「文件里是否真用到」裁掉了上游带进来的 `getAdminVideoSources`、`isTVBoxBridgeSource`、`getWebSearchProvider`（这三个在本文件只有 import 一行）
+
+**补漏：两处差点漏掉的**（第一次部署完才发现）
+
+1. `src/app/api/yuc/schedule/route.ts` 是上游**新增文件**，`bangumi.client.ts` 里 `fetch('/api/yuc/schedule')` 就是打它 —— 不补，后台把数据源切成 yuc 后时刻表直接 404。
+2. `src/app/api/admin/site/route.ts` 上游加了 `BangumiCustomBaseUrl` / `BangumiCustomImageBaseUrl` / `AnimeScheduleDataSource` 的入参校验与落库，不补则后台那几个开关点了不保存。
+
+两处补完后 `tsc --noEmit` 仍只剩 `book-tts.ts:115`、`magnet-health.ts:629` 两个原有报错。
+
+**部署侧两个新坑**
+
+- `libbitsub` 静态资源拷贝的竞态（见第六节第 23 条），构建偶发 `errno: 0, syscall: 'unlink'`，加模块级守卫「只拷一次」后根治。
+- `wrangler deploy` 如果不写 `workers_dev = false` / `preview_urls = false`，**每次部署都会把 workers.dev 泛域名和预览 URL 重新打开**（12-11 上午刚手动关过，下午部署完又被打开）。已写进 `wrangler.toml`。
+
+**部署结果**
+
+线上版本 `c897bc4b`（前两次 `d894ac60`、`0c0044e6` 是缺 yuc 路由 / 缺配置项的中间态）。回归：`/login` 200、`/probe.txt` 200、`/` 307 → `/login` 正常、`DELETE /api/playrecords` 401（放行到应用层）、`PROPFIND` 仍 403、`workers.dev` 000 不可达、`/api/yuc/schedule` 与 `/api/bangumi/schedule` 均已注册进产物（未登录 401）。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
@@ -324,6 +356,7 @@ v2 的做法：
 | v1.6.5 | 2026-11-23 | `33a0698` | #86（8m17s） | 换源按集号对齐、集数不够退最后一集并提示；源排序加「最近 6 小时成功过」加权 |
 | v1.6.6 | 2026-11-23 | `def4323` | #87（11m47s） | 搜索响应按源截断（1.03MB→302KB、536→120 条）；源健康分持久化到 kvrocks，重启不丢；弹幕请求失败 60 秒短路 |
 | v1.7.0 | 2026-12-04 | `63ffc91` | CF Git 构建 | 加开 Cloudflare Workers 免费版线路：D1 存储 + OpenNext + Git 自动构建；构建期强制注入 `NEXT_PUBLIC_STORAGE_TYPE=d1`（修掉播放记录只存本地浏览器、D1 数据读不到）；正式站 194 条观看记录迁入 D1 |
+| v1.7.1 | 2026-12-11 | `a4d82da`、`7f9aa0f` | 本地 `build:cloudflare` + `wrangler deploy` | 吃上游 v227.2.0：时刻表数据源（anilist / yuc / 自动选择）+ bangumi-proxy 脚本改点击时才加载；补 yuc 服务端路由与后台新字段落库；`wrangler.toml` 固定关掉 workers.dev 与预览 URL |
 
 > 2026-12-10 的 CF 线路修复（D1 绑定 / 迁移 / 构建期变量 / `probe.txt`）属**部署侧抢修**，没动运行代码、Docker 正式站也没受影响，按第四节规则五**不占版本号**；站内仍显示 `v1.7.0`。等下一次真改了业务代码再一起递进。
 
@@ -386,6 +419,8 @@ v2 的做法：
 20. **加「方法白名单」类 WAF 规则前，先把应用实际用到的方法列一遍**：`2026-12-11` 那条规则只放行 GET/POST/HEAD/OPTIONS，结果 `DELETE /api/playrecords`（删除播放记录）被 403 挡死，前端只报「删除失败」，日志里看不出原因。教训是**别按「浏览器正常只发这四种方法」想当然**，现代应用大量使用 DELETE/PUT/PATCH。查法：`grep -rn "method: 'DELETE'\|method: 'PUT'\|method: 'PATCH'" src/`，再叠加接口文件里 `export async function DELETE/PUT/PATCH`。
 21. **Cache Rules 建了不等于生效**：要看目标路径是否真的有流量。`/api/image-proxy` 这条规则建好后两小时只等来 2 次 401，因为豆瓣封面走哪种代理由后台配置决定（5 种走法，见 `src/lib/utils.ts` 的 `buildDoubanImageUrl`），选了 `img3`/第三方 CDN 就完全绕开该接口。**先查流量、再判断规则有没有意义**。
 22. **`server` 响应头删不掉**：Transform Rules 对它执行 `remove` 会报 `'remove' is not a valid value ... on header 'server'`，属 Cloudflare 保留头。删 `x-powered-by` 仍然有效，别在这上面浪费时间。
+23. **`wrangler deploy` 会把关掉的 workers.dev 重新打开**：`wrangler.toml` 里没写 `workers_dev` / `preview_urls` 时，wrangler 按默认值 `true` 处理，每次部署后泛域名 `*.workers.dev` 和预览 URL 又活过来（12-11 一天内踩了两次）。必须在 `wrangler.toml` 里显式写 `workers_dev = false` 与 `preview_urls = false`，别只在面板里关。
+24. **`next.config.js` 的 `webpack()` 对客户端会被调用两次**（现代 JS + 旧版 JS），在里面用 `fs.cpSync` 往 `public/` 覆盖拷贝会两个进程互相 unlink 对方刚写的文件，报 `Error: , Success ... errno: 0, syscall: 'unlink'`，而且是**偶发**——同一份代码上次能编过。解法是模块级标记「只拷一次」（`libbitsub` 已加）。同理，构建失败时先看是不是并行拷贝/并发写，而不是先怀疑代码。
 
 ---
 
