@@ -277,6 +277,34 @@ v2 的做法：
 
 所以这件事从「改代码 + 重新构建 + 重新部署」降级成「面板建 widget + 后台填 key」，零构建、零风险。当天晚些时候用户已自行配好：**登录和注册两个开关都打开**，Site Key `0x4AAAAAAGqo60p2jpvLP2FG`，实测验证正常通过（已完成，见 8.4 C6）。
 
+**6. 告警已挂（Workers Observability）**
+
+查了一遍免费版可选的通知类型（29 个），**没有「用量到 X% 提醒」**——和用量沾边的只有账单预算（账号已有一条自动创建的、发 `你的邮箱`）。所以「额度被吃光」这件事仍然没法靠告警提前知道，只能定期自查。
+
+建了一条 `moontv-plus 实时问题告警`（类型 `workers_observability_real_time_issue`，策略 id `c6b7944a…`，同样发到 `你的邮箱`）：Worker 运行时报错 / 服务异常时会发邮件。这是「站点先出问题、然后你收到邮件」，不再是「某天想起来打开才发现」。
+
+**7. 删掉技术栈指纹**
+
+响应头规则（phase `http_response_headers_transform`）删掉了 `x-powered-by: Next.js`，扫描器没法一眼看出框架再挑对应漏洞。
+
+`server: cloudflare` 删不掉：API 直接报 `'remove' is not a valid value for operation because it cannot be used on header 'server'`——Cloudflare 的保留头，改不了，也没有改的必要。
+
+**8. 事故：自己加的 WAF 规则把 DELETE 拦死了**
+
+当天用户点「删除播放记录」报失败。排查：删除走的是 `DELETE /api/playrecords`，而第 3 条规则里那句「非 GET/POST/HEAD/OPTIONS 方法一律拦截」把 DELETE 也当成异常方法挡了 —— `curl -X DELETE` 实测 **403**，请求根本没进 Worker。
+
+修复：把方法白名单扩成 GET/POST/HEAD/OPTIONS/**DELETE/PUT/PATCH**（应用正常的写操作要用后三个），规则集从版本 5 升到 6。验证：`DELETE /api/playrecords` → **403 变 401**（放行到应用层，401 只是没带登录态）；`PROPFIND` 仍 403；`/login`、`/probe.txt` 200。用户复测删除正常。
+
+**教训写进第六节第 20 条**：加方法白名单类规则前，必须先把应用实际用到的方法全列一遍。
+
+**9. 封面缓存规则：建了，但当前不生效**
+
+建了一条 Cache Rules（`/api/image-proxy` → 符合缓存条件、边缘/浏览器 TTL 走源站）。查流量发现这个接口**几乎没请求**：两小时内只有 2 次 401，而同期 `/douban` 有 9 次、Worker 调用 86 次。
+
+翻 `src/lib/utils.ts` 找到原因：豆瓣封面有 5 种走法（服务器代理 / `img3` 直连 / cmliussss 腾讯·阿里 CDN / 自定义），后台若选的不是「服务器代理」，封面根本不经过 `/api/image-proxy`，缓存规则就永远等不到请求。
+
+结论：**规则留着无害**（不匹配就不执行，不占 WAF 那 5 条名额），等哪天真觉得封面慢或图裂，把代理方式切成「服务器代理」它立刻开始干活。用户决定先不动，见 8.4 C3。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
@@ -355,6 +383,9 @@ v2 的做法：
 17. **WAF 自定义规则必须走 Rulesets API**：`PUT /zones/{zone}/rulesets/phases/http_request_firewall_custom/entrypoint`。旧版 `/zones/{zone}/firewall/access_rules/rules` 即使 Token 有完整 Zone 权限也一律报 Authentication error。免费版上限 **5 条**，把「路径 + UA + 方法」合并成一条能省名额。
 18. **XHR 接口不能用 WAF 质询**：登录是页面里 `fetch('/api/login')` 发出的，撞上 Managed Challenge 会直接拿到 403，登录当场就废。给人机验证只能走应用层（Turnstile 之类），别指望 WAF。
 19. **Bot Fight Mode 要 Bot Management 权限**：普通 API Token 调 `PUT /zones/{zone}/bot_management` 报 Authentication error；面板入口在「安全性 → 安全规则 → 机器人 → 机器人攻击模式」，不在「AI 爬虫控制」那一页，按后者去找一定找不到。
+20. **加「方法白名单」类 WAF 规则前，先把应用实际用到的方法列一遍**：`2026-12-11` 那条规则只放行 GET/POST/HEAD/OPTIONS，结果 `DELETE /api/playrecords`（删除播放记录）被 403 挡死，前端只报「删除失败」，日志里看不出原因。教训是**别按「浏览器正常只发这四种方法」想当然**，现代应用大量使用 DELETE/PUT/PATCH。查法：`grep -rn "method: 'DELETE'\|method: 'PUT'\|method: 'PATCH'" src/`，再叠加接口文件里 `export async function DELETE/PUT/PATCH`。
+21. **Cache Rules 建了不等于生效**：要看目标路径是否真的有流量。`/api/image-proxy` 这条规则建好后两小时只等来 2 次 401，因为豆瓣封面走哪种代理由后台配置决定（5 种走法，见 `src/lib/utils.ts` 的 `buildDoubanImageUrl`），选了 `img3`/第三方 CDN 就完全绕开该接口。**先查流量、再判断规则有没有意义**。
+22. **`server` 响应头删不掉**：Transform Rules 对它执行 `remove` 会报 `'remove' is not a valid value ... on header 'server'`，属 Cloudflare 保留头。删 `x-powered-by` 仍然有效，别在这上面浪费时间。
 
 ---
 
@@ -415,7 +446,7 @@ v2 的做法：
 |---|---|---|
 | C1 | 联通专用优选域名 | 联通比电信/移动慢 100ms 左右，根因是公共优选池基本按电信/移动测；且站点无 AAAA 记录，联通 IPv6 优先却解析不到 v6。方案：在自己的联通网络跑 CloudflareSpeedTest 选最优 CF IP，DNS 加**仅 DNS（灰云）**的 A 记录（如 `备用优选子域`），再加进 AxisNow 联通规则、挪掉 `优选域名C`。**先 v4**，v6 等联通手机实测明显更快再补 AAAA。等用户回传实测 IP |
 | C2 | 播放页超分模块按需加载 | `src/app/play/page.tsx:17` 静态引入 `@/lib/anime4k`，编译后单 chunk **3.4MB**（`84d931df…js`）。超分依赖 WebGPU，多数手机浏览器不支持且默认关闭，等于每个进播放页的人都白下 3.4MB。改 `await import()` 按需加载即可，**收益最大，风险最低** |
-| C3 | 封面代理加边缘缓存 | `/api/image-proxy` 在 CF 上因 `isCloudflareEnvironment()` 跳过磁盘缓存，每张封面实时回源（首页 40 张 = 40 次回源 + 40 次 Worker 调用）。用 Cache API 存一层，命中后延迟从几百毫秒降到毫秒级，**额度消耗不变** |
+| C3 | 封面代理加边缘缓存 | **规则已建，暂不生效**：Cache Rules 已把 `/api/image-proxy` 设为可缓存（走源站 TTL），但站点当前没把封面走这个接口（豆瓣封面 5 种走法，见 `buildDoubanImageUrl`），两小时只有 2 次 401。规则留着无害；等封面真的慢/图裂，把后台「豆瓣图片代理方式」切成「服务器代理」即刻生效 |
 | C4 | 清静态垃圾 | `public/screenshot1/2/3.png` 共 18.1MB（只有 README 引用，站点页面不用）、`music/effects/*.wav` 约 2MB（音乐模块已删）。挪走前先改 README 引用，部署包能小 18MB，对访问速度影响不大，属清理 |
 | C5 | 搜索缓存改 Cache API | v1.2.0 的结果缓存是进程内存，Workers 上 isolate 随时回收，命中率低。换 Cache API 才能跨 isolate 生效 |
 | C6 | ~~Turnstile 上线（零代码）~~ | **✅ 2026-12-11 已完成**。后台内置，未改一行代码：CF 建 widget（托管式）→ 站点后台「站点设置」填 Site Key `0x4AAAAAAGqo60p2jpvLP2FG` + Secret Key → **登录和注册两个开关都打开**，实测验证正常通过 |
@@ -423,3 +454,5 @@ v2 的做法：
 | C8 | 实验部署隔离（硬约束） | lab 仓库若要上线，必须换 Worker 名（如 `moontv-lab`）+ 独立域名（`实验子域` 之类），**绝不能接 `Worker备用域名/*` 这条路由**——一个域名同时只能一个 Worker 响应，接上去就把线上顶掉 |
 
 > 只做了评估、没动代码的四项（C2–C5）都需要重新 `pnpm build:cloudflare` + `wrangler deploy`（约 10 分钟）并跑一遍全站回归，用户尚未拍板。
+
+> 2026-12-11 当天已完成：C6 邀请码之外的部分——**告警已挂**（Workers 实时问题 → 邮件）、**指纹头已删**（`x-powered-by`）、**WAF 第 5 条已上**（`cf.threat_score gt 20`，并顺手修掉 DELETE 被误拦），详见第二节 12-11 段。**C6 的邀请码开关用户决定暂不开**；C7 的最后一条名额已被 `cf.threat_score` 用掉，不再有名额。
