@@ -201,14 +201,14 @@ v2 的做法：
   1. 根目录填成 `/main` → `root directory not found`，必须填 `/`；
   2. 部署命令光写 `wrangler deploy` → `sh: 1: wrangler: not found`，要 `npx --yes wrangler@latest deploy`；
   3. wrangler 4 要求 Node `>=22.12`，构建变量 `NODE_VERSION` 必须给 `22`。
-- **致命坑：`NEXT_PUBLIC_STORAGE_TYPE` 必须在构建期内联。** 只加「运行时变量」没用——Next 在构建时就把 `NEXT_PUBLIC_*` 替换成字面量，取不到值就回落 `localstorage`。表现是：D1 里明明有数据、前端一条都不读；新看的进度只写进当前浏览器，换设备/换域名（`Worker备用域名` ↔ `workers.dev`）立刻清零。修法已写进代码：`next.config.js` 里 `isCloudflare` 时强制 `process.env.NEXT_PUBLIC_STORAGE_TYPE = 'd1'`（只对 CF 构建生效，不影响 Docker 站），`wrangler.toml` 的 `[vars]` 同步补一份供 SSR / API 路由运行时读取。
-- **数据迁移**：把正式站 kvrocks 的播放记录全量搬过去 —— 194 条、21 个账号（`站长账号` 40 条最多），生成 SQL 直接 `wrangler d1 execute --remote` 灌进 D1，`changes: 194` 校验通过。
+- **致命坑：`NEXT_PUBLIC_STORAGE_TYPE` 必须在构建期内联。** 只加「运行时变量」没用——Next 在构建时就把 `NEXT_PUBLIC_*` 替换成字面量，取不到值就回落 `localstorage`。表现是：D1 里明明有数据、前端一条都不读；新看的进度只写进当前浏览器，换设备/换域名（`Worker 备用域名` ↔ `workers.dev`）立刻清零。修法已写进代码：`next.config.js` 里 `isCloudflare` 时强制 `process.env.NEXT_PUBLIC_STORAGE_TYPE = 'd1'`（只对 CF 构建生效，不影响 Docker 站），`wrangler.toml` 的 `[vars]` 同步补一份供 SSR / API 路由运行时读取。
+- **数据迁移**：把正式站 kvrocks 的播放记录全量搬过去 —— 194 条、21 个账号（站长账号 40 条最多），生成 SQL 直接 `wrangler d1 execute --remote` 灌进 D1，`changes: 194` 校验通过。
 - **访问门禁**：站点无 `PASSWORD` 环境变量时只出「安全合规配置警告」页，运行时变量配好并重新部署后放行；后台 `/admin` 在存储类型非 `localstorage` 时才显示入口。
-- 站点：`xxx.workers.dev`、`Worker备用域名`。
+- 站点：`xxx.workers.dev`、`Worker 备用域名`。
 
 ### 2026-12-10 · CF 线路抢救：全站 500 的根因 + AxisNow 优选把额度吃光
 
-另一台 CF 账号（`你的邮箱`）上的第二条 CF 线路（zone `你的根域名`、Worker `moontv-plus`、自定义域 `Worker备用域名`、D1 `moontv`）上线后全站 `Application error: a server-side exception has occurred (Digest: 182326622)`：静态资源 200，`/`、`/login`、`/register`、`/warning` 全 500。
+另一台 CF 账号（`你的邮箱`）上的第二条 CF 线路（zone `你的根域名`、Worker `moontv-plus`、自定义域 `Worker 备用域名`、D1 `moontv`）上线后全站 `Application error: a server-side exception has occurred (Digest: 182326622)`：静态资源 200，`/`、`/login`、`/register`、`/warning` 全 500。
 
 **定位**：直接从 CF API 拉线上产物（`GET /accounts/{a}/workers/scripts/moontv-plus/content/v2`，multipart 剥边界后约 10MB）反查编译结果 —— `src/lib/db.ts` 被折叠成 `let y=null; function S(){return y||(y=null),y}`，整个包搜不到 `Using Cloudflare D1 database`。结论：**构建期没有 `NEXT_PUBLIC_STORAGE_TYPE=d1`**，`createStorage()` 被摇树成 null，`getStorage()` 永远返回 null，`loadRegistry()` 里 `getGlobalValue` 空指针 → SSR 全崩。错误栈佐证：`at o.getGlobalValue → at loadRegistry → at listEnabledSourceScripts`。
 
@@ -230,7 +230,7 @@ v2 的做法：
 
 - 现象：Zone 近 1 小时 6,908 次请求，其中 **`/` 返回 307 的 6,205 次（约 100 次/分钟）**；UA 是 `…Chrome/114.0.5735.199… PulseNode/1.0`，来自 15+ 个大陆 IP —— AxisNow 的拨测探针在打首页。`/` 未登录被中间件 307 跳 `/login`，**不可缓存，每次都真进 Worker**。
 - 关键认知：**Cloudflare 只对进入 Worker 的请求计费，静态资源「free and unlimited」**；AxisNow 的拨测额度按它自己发起的探测次数算，跟探测 URL 指哪儿**无关**。
-- 处理：仓库加 `public/probe.txt`（内容 `ok\n`，3 字节）并把拨测 URL 从 `https://Worker备用域名/` 换成 `/probe.txt`；删掉死目标 `优选域名A`（CNAME 无法解析、可用性 0%）；联通线从 6 个目标收到 2 个（`优选域名C` + `优选域名B`），其余 4 个在联通网络下只有 62–63% 可用，留着白烧探测。
+- 处理：仓库加 `public/probe.txt`（内容 `ok\n`，3 字节）并把拨测 URL 从 `https://Worker 备用域名/` 换成 `/probe.txt`；删掉死目标 `优选域名 A`（CNAME 无法解析、可用性 0%）；联通线从 6 个目标收到 2 个（`优选域名 C` + `优选域名 B`），其余 4 个在联通网络下只有 62–63% 可用，留着白烧探测。
 - 效果：`/` 的 307 **从 326 次/分钟降到 0**；`/probe.txt` 承接 274 次/分钟且全部免费；Worker 5 分钟只被调用 19 次。当天累计 11,764 / 100,000。
 - **拨测间隔改不了**：AxisNow「拨测设置 → 高级设置」里只有异常判定（500–599 / 首字节 >5000ms / TCP >5000ms / 异常超 50% / 连续 3 轮），没有间隔选项，固定「每 60 秒一轮」。所以省探测只能减目标数量。
 
@@ -257,11 +257,11 @@ v2 的做法：
 1. block `45.148.10.62`；
 2. block `136.108.110.141`；
 3. 合并规则：敏感路径（`/.env`、`/.git/`、`/.aws`、`.DS_Store`、`phpinfo`、`config.php`）+ 空 UA + 扫描工具 UA（`nuclei`/`sqlmap`/`masscan`/`python-requests`/`goby`/`xray`）+ 非 GET/POST/HEAD/OPTIONS 方法；
-4. 外站来源访问 `/api/` 走 `managed_challenge`（`http.referer ne ""` 且不含 `Worker备用域名` 才质询，避免外链进站被打）。
+4. 外站来源访问 `/api/` 走 `managed_challenge`（`http.referer ne ""` 且不含 `Worker 备用域名` 才质询，避免外链进站被打）。
 
 回归全过：`/login` 200、`/probe.txt` 200、Google referer 进站 200、`/.env` 403、`/api/.env` 403、`python-requests` 403、`nuclei` 403、PROPFIND 403、本站 referer 的 `/api/server-config` 200。
 
-同时关掉 `workers.dev` 旁路与预览（`enabled:false`、`previews_enabled:false`）。关之前验证过不影响 AxisNow：真正入口是 zone 上的 Worker Route `Worker备用域名/*`（不是 Worker Custom Domain），AxisNow 只管 DNS 调度，两条链互不相干；关完 `/login` 200、`/probe.txt` 200、路由仍在。
+同时关掉 `workers.dev` 旁路与预览（`enabled:false`、`previews_enabled:false`）。关之前验证过不影响 AxisNow：真正入口是 zone 上的 Worker Route `Worker 备用域名/*`（不是 Worker Custom Domain），AxisNow 只管 DNS 调度，两条链互不相干；关完 `/login` 200、`/probe.txt` 200、路由仍在。
 
 **放弃的**：Bot Fight Mode —— Token 没有 Bot Management 权限（API 报 Authentication error），面板入口也没找到（停在「AI 爬虫控制」页），用户放弃。
 
@@ -408,7 +408,7 @@ v2 的做法：
 9. **上游合并后 `sync/*` 必须先提交再跑脚本**：`git reset --hard` 会把 sftp 上传未提交的 `sync/*` 一起回滚，导致脚本“莫名其妙变回旧版”。
 10. **基线有两份来源会打架**：`check.py` 原先被 `/opt/upstream-check/base.txt`、`base-version.txt` 强覆盖；现在已改为 `sync/upstream-state.json` 优先，两个 txt 只做兜底。合并后记得同步 state.json。
 11. **`package.json` 的 version 还没跟上 1.6.0**（仍是 1.5.1，`version.ts`/`VERSION.txt` 已是 1.6.0）。因为改它就会触发一次构建，先留到下一次真实改动一起推，别单独为它跑一次 CI。
-12. **`workers.dev` 在云主机上不通**（curl 30 秒超时），CF 线路的一切自测都走自定义域 `Worker备用域名`。反过来，`/accounts/{a}/workers/scripts/{name}/content/v2` 拉下来的线上产物是「线上到底编译出了什么」的唯一可靠证据 —— 比反复重新构建去猜快得多（这次就是靠它一眼看出 `getStorage()` 被摇成 null）。
+12. **`workers.dev` 在云主机上不通**（curl 30 秒超时），CF 线路的一切自测都走自定义域 `Worker 备用域名`。反过来，`/accounts/{a}/workers/scripts/{name}/content/v2` 拉下来的线上产物是「线上到底编译出了什么」的唯一可靠证据 —— 比反复重新构建去猜快得多（这次就是靠它一眼看出 `getStorage()` 被摇成 null）。
 13. **改 Worker 绑定必须 `multipart/form-data`**：`PATCH /workers/scripts/{name}/settings` 用 JSON 会 415；而且要把原有 bindings 全部带上（`ASSETS`、`WATCH_ROOM` 漏了就是白屏 / 观影室挂），文本变量也一并原样回填。
 14. **新增的静态文件要放进 `public/` 再 build**，别只往 `.open-next/assets/` 里拷 —— 后者是产物目录，下一次构建就被覆盖；`probe.txt` 一丢，AxisNow 拨测全 404，优选直接判全挂。
 15. **`npx wrangler` 会间歇性 `not found`**（npx 缓存被清），装全局最稳：`npm i -g wrangler@4.60.0`，可执行文件在 `~/.npm-global/bin/wrangler`。
@@ -436,7 +436,7 @@ v2 的做法：
 
 ### 8.1 仍未解决（按优先级）
 
-- ~~**A1 登录限流**~~：**2026-11-24 用户明确否决（「不弄」「次次说」），不再提议**。现状记录：登录接口无失败计数/封禁，`站长账号` 为弱口令，公网可达；用户接受该风险，此事封存，除非用户主动要求；
+- ~~**A1 登录限流**~~：**2026-11-24 用户明确否决（「不弄」「次次说」），不再提议**。现状记录：登录接口无失败计数/封禁，站长账号为弱口令，公网可达；用户接受该风险，此事封存，除非用户主动要求；
 - **A2 备份演练 + 异地**：已有每日自动备份（`/opt/moontv-backup.sh` 每天 04:30 打包 kvrocks 卷到 `/opt/backup/moontv`），但**没验证过恢复流程**，也没有异地副本，机器挂了备份一起没。
 - **上游本次 20 个 manual 文件还没吃**：`play/page.tsx`（+925/−109）、`admin/page.tsx`（+231/−326）、`search/ws/route.ts`（+100/−2）、`source-detail`（+58/−96）、`tvbox/subscribe`（+100/−89）、`types.ts`（+23）等。本版红利是 TVBox 订阅源，但 tvbox-bridge 家族被我们整体排除，要不要引入需要拍板；`play/page.tsx` 是我们重写过的（v1.5.1 自动切源），**不建议盲目合并**。
 
@@ -479,14 +479,14 @@ v2 的做法：
 
 | 编号 | 内容 | 现状 / 做法 |
 |---|---|---|
-| C1 | 联通专用优选域名 | 联通比电信/移动慢 100ms 左右，根因是公共优选池基本按电信/移动测；且站点无 AAAA 记录，联通 IPv6 优先却解析不到 v6。方案：在自己的联通网络跑 CloudflareSpeedTest 选最优 CF IP，DNS 加**仅 DNS（灰云）**的 A 记录（如 `备用优选子域`），再加进 AxisNow 联通规则、挪掉 `优选域名C`。**先 v4**，v6 等联通手机实测明显更快再补 AAAA。等用户回传实测 IP |
+| C1 | 联通专用优选域名 | 联通比电信/移动慢 100ms 左右，根因是公共优选池基本按电信/移动测；且站点无 AAAA 记录，联通 IPv6 优先却解析不到 v6。方案：在自己的联通网络跑 CloudflareSpeedTest 选最优 CF IP，DNS 加**仅 DNS（灰云）**的 A 记录（如 `备用优选子域`），再加进 AxisNow 联通规则、挪掉 `优选域名 C`。**先 v4**，v6 等联通手机实测明显更快再补 AAAA。等用户回传实测 IP |
 | C2 | 播放页超分模块按需加载 | `src/app/play/page.tsx:17` 静态引入 `@/lib/anime4k`，编译后单 chunk **3.4MB**（`84d931df…js`）。超分依赖 WebGPU，多数手机浏览器不支持且默认关闭，等于每个进播放页的人都白下 3.4MB。改 `await import()` 按需加载即可，**收益最大，风险最低** |
 | C3 | 封面代理加边缘缓存 | **规则已建，暂不生效**：Cache Rules 已把 `/api/image-proxy` 设为可缓存（走源站 TTL），但站点当前没把封面走这个接口（豆瓣封面 5 种走法，见 `buildDoubanImageUrl`），两小时只有 2 次 401。规则留着无害；等封面真的慢/图裂，把后台「豆瓣图片代理方式」切成「服务器代理」即刻生效 |
 | C4 | 清静态垃圾 | `public/screenshot1/2/3.png` 共 18.1MB（只有 README 引用，站点页面不用）、`music/effects/*.wav` 约 2MB（音乐模块已删）。挪走前先改 README 引用，部署包能小 18MB，对访问速度影响不大，属清理 |
 | C5 | 搜索缓存改 Cache API | v1.2.0 的结果缓存是进程内存，Workers 上 isolate 随时回收，命中率低。换 Cache API 才能跨 isolate 生效 |
 | C6 | ~~Turnstile 上线（零代码）~~ | **✅ 2026-12-11 已完成**。后台内置，未改一行代码：CF 建 widget（托管式）→ 站点后台「站点设置」填 Site Key `0x4AAAAAAGqo60p2jpvLP2FG` + Secret Key → **登录和注册两个开关都打开**，实测验证正常通过 |
 | C7 | 最后 1 条 WAF 名额 | 可选：挡 `/api.php/provide/vod`（有人在用 WARP 出口采集）。自己也要用这个接口就别挡 |
-| C8 | 实验部署隔离（硬约束） | lab 仓库若要上线，必须换 Worker 名（如 `moontv-lab`）+ 独立域名（`实验子域` 之类），**绝不能接 `Worker备用域名/*` 这条路由**——一个域名同时只能一个 Worker 响应，接上去就把线上顶掉 |
+| C8 | 实验部署隔离（硬约束） | lab 仓库若要上线，必须换 Worker 名（如 `moontv-lab`）+ 独立域名（`实验子域` 之类），**绝不能接 `Worker 备用域名/*` 这条路由**——一个域名同时只能一个 Worker 响应，接上去就把线上顶掉 |
 
 > 只做了评估、没动代码的四项（C2–C5）都需要重新 `pnpm build:cloudflare` + `wrangler deploy`（约 10 分钟）并跑一遍全站回归，用户尚未拍板。
 
