@@ -516,5 +516,5 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **内容级**：`wrangler.toml` 的 `USERNAME`/`PASSWORD`、`sync/verify.sh` 的冒烟账号、文档里的订阅 token 与实验子域，全部换成占位符；真实值只留在 CF 面板，部署走 `wrangler deploy --keep-vars`。
 - **元数据级**：提交作者/提交者邮箱统一为 `ffuufuu@users.noreply.github.com`，个人邮箱与主机名邮箱已清。
 - **历史级**：多轮 `git filter-repo` 重写后，全历史扫描个人邮箱、两处域名、订阅 token、站长账号密码，命中数均为 0。
-- **公开面**：`nova-moontv-lab` 为全新仓库，旧库改名转私有留档；旧提交按 SHA 访问一律 404。9 个工作流仍为禁用，secret scanning 与 push protection 已开。
+- **公开面**：`nova-moontv-lab` 为全新仓库，旧库改名转私有后已删除，旧提交按 SHA 访问一律 404。9 个工作流仍为禁用，secret scanning 与 push protection 已开。
 - **结论**：主库私有自用、lab 公开展示，两边 HEAD 一致（标签 `v1.7.1`），站点未受影响。
