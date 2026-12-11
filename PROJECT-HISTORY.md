@@ -275,7 +275,7 @@ v2 的做法：
 
 本来准备给登录/注册加 Cloudflare Turnstile 人机验证，翻代码发现**上游早就内置了**：`src/app/login/page.tsx`、`src/app/register/page.tsx` 有组件、脚本加载和失败重置；`/api/login`、`/api/register` 有完整的 `siteverify` 服务端校验（含「Secret Key 没配就报错，不静默放行」）；后台站点设置有 5 个现成字段（登录/注册两个开关 + Site Key + Secret Key）。另外**注册邀请码也是内置的**（`RequireRegistrationInviteCode` + `RegistrationInviteCode`）。
 
-所以这件事从「改代码 + 重新构建 + 重新部署」降级成「面板建 widget + 后台填 key」，零构建、零风险。待办登记在 8.4 C6。
+所以这件事从「改代码 + 重新构建 + 重新部署」降级成「面板建 widget + 后台填 key」，零构建、零风险。当天晚些时候用户已自行配好：**登录和注册两个开关都打开**，Site Key `0x4AAAAAAGqo60p2jpvLP2FG`，实测验证正常通过（已完成，见 8.4 C6）。
 
 ## 三、版本记录
 
@@ -418,7 +418,7 @@ v2 的做法：
 | C3 | 封面代理加边缘缓存 | `/api/image-proxy` 在 CF 上因 `isCloudflareEnvironment()` 跳过磁盘缓存，每张封面实时回源（首页 40 张 = 40 次回源 + 40 次 Worker 调用）。用 Cache API 存一层，命中后延迟从几百毫秒降到毫秒级，**额度消耗不变** |
 | C4 | 清静态垃圾 | `public/screenshot1/2/3.png` 共 18.1MB（只有 README 引用，站点页面不用）、`music/effects/*.wav` 约 2MB（音乐模块已删）。挪走前先改 README 引用，部署包能小 18MB，对访问速度影响不大，属清理 |
 | C5 | 搜索缓存改 Cache API | v1.2.0 的结果缓存是进程内存，Workers 上 isolate 随时回收，命中率低。换 Cache API 才能跨 isolate 生效 |
-| C6 | Turnstile 上线（零代码） | 后台已内置。步骤：CF 面板建 widget（域名 `Worker备用域名`、模式选**托管式**）拿 Site Key / Secret Key → 站点后台「站点设置」填两项 → 先只开**注册**那一项验证，确认无碍再考虑登录（登录开了万一卡住，自己会进不去）。若要挡陌生人注册，**邀请码比验证码更直接** |
+| C6 | ~~Turnstile 上线（零代码）~~ | **✅ 2026-12-11 已完成**。后台内置，未改一行代码：CF 建 widget（托管式）→ 站点后台「站点设置」填 Site Key `0x4AAAAAAGqo60p2jpvLP2FG` + Secret Key → **登录和注册两个开关都打开**，实测验证正常通过 |
 | C7 | 最后 1 条 WAF 名额 | 可选：挡 `/api.php/provide/vod`（有人在用 WARP 出口采集）。自己也要用这个接口就别挡 |
 | C8 | 实验部署隔离（硬约束） | lab 仓库若要上线，必须换 Worker 名（如 `moontv-lab`）+ 独立域名（`实验子域` 之类），**绝不能接 `Worker备用域名/*` 这条路由**——一个域名同时只能一个 Worker 响应，接上去就把线上顶掉 |
 
