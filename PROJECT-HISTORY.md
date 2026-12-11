@@ -234,6 +234,49 @@ v2 的做法：
 - 效果：`/` 的 307 **从 326 次/分钟降到 0**；`/probe.txt` 承接 274 次/分钟且全部免费；Worker 5 分钟只被调用 19 次。当天累计 11,764 / 100,000。
 - **拨测间隔改不了**：AxisNow「拨测设置 → 高级设置」里只有异常判定（500–599 / 首字节 >5000ms / TCP >5000ms / 异常超 50% / 连续 3 轮），没有间隔选项，固定「每 60 秒一轮」。所以省探测只能减目标数量。
 
+### 2026-12-11 · 用量复核 + 补一层防护 + 副本仓库分流
+
+第二天接着收尾：确认额度真的回到正常水位、把扫描器挡在门外、从此改在副本仓库里做实验。**全程只动 Cloudflare 面板配置和仓库结构，没碰运行代码，所以不占版本号。**
+
+**1. 用量复核（结论：没问题）**
+
+- 当天 UTC 累计 **678 次 / 100,000**（0.68%）。按小时看：北京 9 点 285、10 点 133、11 点 175、15 点 57、16 点 24，全部来自真人浏览。
+- 构成拆解：用户自己手机 649 次（一次翻页几十个请求：`/douban`、`/search`、`/api/playrecords`、`/api/image-proxy`…）；AxisNow 拨测打 `/probe.txt` **16.5 万次、进 Worker 0 次**。对照改拨测 URL 之前一天被吃掉 6,900+，这才是该有的样子。
+
+**2. 顺手发现的两个小问题（都不影响使用，都没处理）**
+
+- `/api.php/provide/vod` 被一个走 Cloudflare WARP 出口（`2a06:98c0:3600::103`、UA 伪装 Chrome/122）的客户端打了约 130 次，形态像采集客户端在抓源列表。接口正常响应，不是攻击。
+- `/api/tmdb/upcoming` 返回 400 二十次：后台 `SiteConfig.TMDBApiKey` 没填，接口在提示「未配置」。
+
+**3. 补一层防护（WAF 4 条，已生效）**
+
+起因是面板用量从 2 涨到 371。抓到两个自动化扫描器：`45.148.10.62`（荷兰 TECHOFF SRV，10 分钟 40 次 `/login` + 逐个试 `/.env.*`、`/stripe/.env`、`/config.php`）、`136.108.110.141`（美国 GCP，当天 130 次配置探测 `/yii/.env`、`/terraform/.env`、`/public/phpinfo.php`）。
+
+用 **Rulesets API**（phase `http_request_firewall_custom`，ruleset `c257fc752ffc4812b5abf25ecbc8ad09`）建了 4 条自定义规则：
+
+1. block `45.148.10.62`；
+2. block `136.108.110.141`；
+3. 合并规则：敏感路径（`/.env`、`/.git/`、`/.aws`、`.DS_Store`、`phpinfo`、`config.php`）+ 空 UA + 扫描工具 UA（`nuclei`/`sqlmap`/`masscan`/`python-requests`/`goby`/`xray`）+ 非 GET/POST/HEAD/OPTIONS 方法；
+4. 外站来源访问 `/api/` 走 `managed_challenge`（`http.referer ne ""` 且不含 `Worker备用域名` 才质询，避免外链进站被打）。
+
+回归全过：`/login` 200、`/probe.txt` 200、Google referer 进站 200、`/.env` 403、`/api/.env` 403、`python-requests` 403、`nuclei` 403、PROPFIND 403、本站 referer 的 `/api/server-config` 200。
+
+同时关掉 `workers.dev` 旁路与预览（`enabled:false`、`previews_enabled:false`）。关之前验证过不影响 AxisNow：真正入口是 zone 上的 Worker Route `Worker备用域名/*`（不是 Worker Custom Domain），AxisNow 只管 DNS 调度，两条链互不相干；关完 `/login` 200、`/probe.txt` 200、路由仍在。
+
+**放弃的**：Bot Fight Mode —— Token 没有 Bot Management 权限（API 报 Authentication error），面板入口也没找到（停在「AI 爬虫控制」页），用户放弃。
+
+**4. 副本仓库分流（`nova-moontv-lab`）**
+
+用户不想再在生产仓库里鼓捣实验，遂复刻一份独立仓库 `ffuufuu/nova-moontv-lab`（私有），**完整 96 个提交历史**（本地原本是浅克隆，只有 2 条记录，`--unshallow` 补齐后才推得上去）。`origin` 保持不动、作为生产基线冻结；以后改动只推 `lab`，要不要回流另议。
+
+顺手关掉新仓库里两个会自己跑的工作流：`Build & Push Image`（一 push 就构建镜像，新仓库没配密钥必然失败）、`Upstream Watch`（每天凌晨自动查上游）。`Deploy to Cloudflare` 保留（纯手动触发），留给实验部署用。
+
+**5. 结论：Turnstile 不用写代码**
+
+本来准备给登录/注册加 Cloudflare Turnstile 人机验证，翻代码发现**上游早就内置了**：`src/app/login/page.tsx`、`src/app/register/page.tsx` 有组件、脚本加载和失败重置；`/api/login`、`/api/register` 有完整的 `siteverify` 服务端校验（含「Secret Key 没配就报错，不静默放行」）；后台站点设置有 5 个现成字段（登录/注册两个开关 + Site Key + Secret Key）。另外**注册邀请码也是内置的**（`RequireRegistrationInviteCode` + `RegistrationInviteCode`）。
+
+所以这件事从「改代码 + 重新构建 + 重新部署」降级成「面板建 widget + 后台填 key」，零构建、零风险。待办登记在 8.4 C6。
+
 ## 三、版本记录
 
 | 版本 | 日期 | 提交 | 构建 | 内容 |
@@ -255,6 +298,8 @@ v2 的做法：
 | v1.7.0 | 2026-12-04 | `63ffc91` | CF Git 构建 | 加开 Cloudflare Workers 免费版线路：D1 存储 + OpenNext + Git 自动构建；构建期强制注入 `NEXT_PUBLIC_STORAGE_TYPE=d1`（修掉播放记录只存本地浏览器、D1 数据读不到）；正式站 194 条观看记录迁入 D1 |
 
 > 2026-12-10 的 CF 线路修复（D1 绑定 / 迁移 / 构建期变量 / `probe.txt`）属**部署侧抢修**，没动运行代码、Docker 正式站也没受影响，按第四节规则五**不占版本号**；站内仍显示 `v1.7.0`。等下一次真改了业务代码再一起递进。
+
+> 2026-12-11 的 WAF 自定义规则、`workers.dev` 关闭、副本仓库 `nova-moontv-lab` 同样**不占版本号**：全是 Cloudflare 面板配置与仓库结构变动，线上运行代码一行没改。
 
 ---
 
@@ -306,6 +351,10 @@ v2 的做法：
 13. **改 Worker 绑定必须 `multipart/form-data`**：`PATCH /workers/scripts/{name}/settings` 用 JSON 会 415；而且要把原有 bindings 全部带上（`ASSETS`、`WATCH_ROOM` 漏了就是白屏 / 观影室挂），文本变量也一并原样回填。
 14. **新增的静态文件要放进 `public/` 再 build**，别只往 `.open-next/assets/` 里拷 —— 后者是产物目录，下一次构建就被覆盖；`probe.txt` 一丢，AxisNow 拨测全 404，优选直接判全挂。
 15. **`npx wrangler` 会间歇性 `not found`**（npx 缓存被清），装全局最稳：`npm i -g wrangler@4.60.0`，可执行文件在 `~/.npm-global/bin/wrangler`。
+16. **浅克隆推不动新仓库**：本地工作目录是 `--depth` 克隆（有 `.git/shallow`、`rev-list` 只有 2 条），`git push` 到新建仓库直接报 `remote: fatal: did not receive expected object …` + `remote unpack failed: index-pack failed`。先 `git fetch --unshallow origin` 补全（96 条提交）再推，别急着怀疑网络。
+17. **WAF 自定义规则必须走 Rulesets API**：`PUT /zones/{zone}/rulesets/phases/http_request_firewall_custom/entrypoint`。旧版 `/zones/{zone}/firewall/access_rules/rules` 即使 Token 有完整 Zone 权限也一律报 Authentication error。免费版上限 **5 条**，把「路径 + UA + 方法」合并成一条能省名额。
+18. **XHR 接口不能用 WAF 质询**：登录是页面里 `fetch('/api/login')` 发出的，撞上 Managed Challenge 会直接拿到 403，登录当场就废。给人机验证只能走应用层（Turnstile 之类），别指望 WAF。
+19. **Bot Fight Mode 要 Bot Management 权限**：普通 API Token 调 `PUT /zones/{zone}/bot_management` 报 Authentication error；面板入口在「安全性 → 安全规则 → 机器人 → 机器人攻击模式」，不在「AI 爬虫控制」那一页，按后者去找一定找不到。
 
 ---
 
@@ -359,3 +408,18 @@ v2 的做法：
 - ~~海报图实时走外网代理~~：v1.5.0 已加本地磁盘缓存（10 张 6.22s → 0.10s）；
 - ~~搜索结果同片多源重复~~：上游自带聚合视图，实测 `三体` 577 条 → 289 组，无需再实现；
 - ~~服务器层小优化~~：v1.5.0 已删废镜像（回收 7.46GB）、停用 `fwupd`/`multipathd`、`apt-daily-upgrade` 加 `MemoryMax=200M`。
+
+### 8.4 CF 线路待办（2026-12-11 新增，全部未动）
+
+| 编号 | 内容 | 现状 / 做法 |
+|---|---|---|
+| C1 | 联通专用优选域名 | 联通比电信/移动慢 100ms 左右，根因是公共优选池基本按电信/移动测；且站点无 AAAA 记录，联通 IPv6 优先却解析不到 v6。方案：在自己的联通网络跑 CloudflareSpeedTest 选最优 CF IP，DNS 加**仅 DNS（灰云）**的 A 记录（如 `备用优选子域`），再加进 AxisNow 联通规则、挪掉 `优选域名C`。**先 v4**，v6 等联通手机实测明显更快再补 AAAA。等用户回传实测 IP |
+| C2 | 播放页超分模块按需加载 | `src/app/play/page.tsx:17` 静态引入 `@/lib/anime4k`，编译后单 chunk **3.4MB**（`84d931df…js`）。超分依赖 WebGPU，多数手机浏览器不支持且默认关闭，等于每个进播放页的人都白下 3.4MB。改 `await import()` 按需加载即可，**收益最大，风险最低** |
+| C3 | 封面代理加边缘缓存 | `/api/image-proxy` 在 CF 上因 `isCloudflareEnvironment()` 跳过磁盘缓存，每张封面实时回源（首页 40 张 = 40 次回源 + 40 次 Worker 调用）。用 Cache API 存一层，命中后延迟从几百毫秒降到毫秒级，**额度消耗不变** |
+| C4 | 清静态垃圾 | `public/screenshot1/2/3.png` 共 18.1MB（只有 README 引用，站点页面不用）、`music/effects/*.wav` 约 2MB（音乐模块已删）。挪走前先改 README 引用，部署包能小 18MB，对访问速度影响不大，属清理 |
+| C5 | 搜索缓存改 Cache API | v1.2.0 的结果缓存是进程内存，Workers 上 isolate 随时回收，命中率低。换 Cache API 才能跨 isolate 生效 |
+| C6 | Turnstile 上线（零代码） | 后台已内置。步骤：CF 面板建 widget（域名 `Worker备用域名`、模式选**托管式**）拿 Site Key / Secret Key → 站点后台「站点设置」填两项 → 先只开**注册**那一项验证，确认无碍再考虑登录（登录开了万一卡住，自己会进不去）。若要挡陌生人注册，**邀请码比验证码更直接** |
+| C7 | 最后 1 条 WAF 名额 | 可选：挡 `/api.php/provide/vod`（有人在用 WARP 出口采集）。自己也要用这个接口就别挡 |
+| C8 | 实验部署隔离（硬约束） | lab 仓库若要上线，必须换 Worker 名（如 `moontv-lab`）+ 独立域名（`实验子域` 之类），**绝不能接 `Worker备用域名/*` 这条路由**——一个域名同时只能一个 Worker 响应，接上去就把线上顶掉 |
+
+> 只做了评估、没动代码的四项（C2–C5）都需要重新 `pnpm build:cloudflare` + `wrangler deploy`（约 10 分钟）并跑一遍全站回归，用户尚未拍板。
