@@ -510,3 +510,11 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 > 只做了评估、没动代码的四项（C2–C5）都需要重新 `pnpm build:cloudflare` + `wrangler deploy`（约 10 分钟）并跑一遍全站回归，用户尚未拍板。
 
 > 2026-12-11 当天已完成：C6 邀请码之外的部分——**告警已挂**（Workers 实时问题 → 邮件）、**指纹头已删**（`x-powered-by`）、**WAF 第 5 条已上**（`cf.threat_score gt 20`，并顺手修掉 DELETE 被误拦），详见第二节 12-11 段。**C6 的邀请码开关用户决定暂不开**；C7 的最后一条名额已被 `cf.threat_score` 用掉，不再有名额。
+
+## 2026-12-12 隐私收尾（脱敏终验）
+
+- **内容级**：`wrangler.toml` 的 `USERNAME`/`PASSWORD`、`sync/verify.sh` 的冒烟账号、文档里的订阅 token 与实验子域，全部换成占位符；真实值只留在 CF 面板，部署走 `wrangler deploy --keep-vars`。
+- **元数据级**：提交作者/提交者邮箱统一为 `ffuufuu@users.noreply.github.com`，个人邮箱与主机名邮箱已清。
+- **历史级**：多轮 `git filter-repo` 重写后，全历史扫描个人邮箱、两处域名、订阅 token、站长账号密码，命中数均为 0。
+- **公开面**：`nova-moontv-lab` 为全新仓库，旧库改名转私有留档；旧提交按 SHA 访问一律 404。9 个工作流仍为禁用，secret scanning 与 push protection 已开。
+- **结论**：主库私有自用、lab 公开展示，两边 HEAD 一致（标签 `v1.7.1`），站点未受影响。
