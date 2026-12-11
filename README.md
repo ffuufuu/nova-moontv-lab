@@ -182,7 +182,7 @@
 
 ```bash
 mkdir -p /opt/moontvplus && cd /opt/moontvplus
-curl -fsSL https://raw.githubusercontent.com/ffuufuu/nova-moontv/main/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/ffuufuu/nova-moontv-lab/main/docker-compose.yml -o docker-compose.yml
 printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose up -d
 ```
 
