@@ -4,13 +4,13 @@
   <img src="public/logo.png" alt="Nova 影库" width="120">
 </div>
 
-> 🎬 **Nova 影库**，基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT）深度魔改的个人影视聚合站。上游是「什么都能装」的全家桶，这里是「只留我用的」精简版：砍掉弹幕、漫画、电子书、音乐、私人影库等模块，把搜索和播放的坑逐个填平，并建立了一套自己的版本体系与上游增量同步机制。
+> 🎬 **Nova 影库** 是基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT）深度裁剪的个人影视聚合站。上游是「什么都能装」的全家桶，这里是「只留搜索和播放」：砍掉弹幕、漫画、电子书、音乐、私人影库等模块，把搜索与播放的坑逐个填平。
 
-> 本仓库为**私有仓库**，仅记录自己的改造过程与自用配置，不对外提供公开服务，也不分发镜像。
+> ⚠️ 本仓库是个人自用的定制分支，**不持续跟随上游更新**，当前停在 `v1.7.1`。不提供公开服务、不分发镜像、不接受功能请求。
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-1.7.0-2ea043)
+![Version](https://img.shields.io/badge/version-1.7.1-2ea043)
 ![Next.js](https://img.shields.io/badge/Next.js-14-000?logo=nextdotjs)
 ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3-38bdf8?logo=tailwindcss)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)
@@ -22,22 +22,20 @@
 
 ---
 
-## 目录
+## 🗺 目录
 
 - [这是什么](#这是什么)
-- [两条线路](#两条线路)
 - [相对上游做了什么](#相对上游做了什么)
 - [功能特性](#功能特性)
 - [技术栈](#技术栈)
+- [两条线路](#两条线路)
 - [部署](#部署)
-  - [方式一：Docker + Kvrocks（主站）](#方式一docker--kvrocks主站)
-  - [方式二：Cloudflare Workers + D1（备用）](#方式二cloudflare-workers--d1备用)
 - [数据迁移：VPS → Cloudflare](#数据迁移vps--cloudflare)
-- [版本与上游同步](#版本与上游同步)
+- [版本策略](#版本策略)
 - [文档索引](#文档索引)
 - [环境变量](#环境变量)
 - [常见问题](#常见问题)
-- [免责声明](#免责声明)
+- [安全与隐私提醒](#安全与隐私提醒)
 - [License](#license)
 - [致谢](#致谢)
 
@@ -45,24 +43,15 @@
 
 ## 这是什么
 
-一台私有服务器上跑的影视聚合站（[主站域名](https://主站域名)）。接第三方采集站的接口做聚合搜索，点开就能在线看。
+一台跑在自己服务器上的影视聚合站，接第三方采集站的接口做聚合搜索，点开就能在线看。
 
-在上游 MoonTVPlus 的基础上，按自己的使用习惯做了大幅裁剪和本地化改造：删掉用不上的模块，把搜索和播放的坑逐个填平，品牌改成「Nova 影库」，并建立了一套自己的版本体系 + 上游增量同步机制。
+在上游 MoonTVPlus 的基础上按自己的使用习惯做了大幅裁剪：删掉用不上的模块，把搜索和播放的坑逐个填平，品牌改成「Nova 影库」，并配了一套自己的版本体系与上游同步工具链（现已冻结，见[版本策略](#版本策略)）。
 
-## 两条线路
+站点域名属于私人资产，不在本仓库公开。下面的架构描述与技术细节都不依赖具体域名。
 
-同一份代码，两套部署，各有各的定位。
+## 🗑 相对上游做了什么
 
-| 线路 | 地址 | 存储 | 定位 | 实测首页 TTFB |
-|---|---|---|---|---|
-| **主站** | `主站域名` | Kvrocks | 日常使用，性能优先 | **约 0.10s** |
-| **备用** | `Worker备用域名` | Cloudflare D1 | 免服务器、异地访问、灾备 | **约 0.84s** |
-
-备用线路走 Cloudflare Workers 免费版，不花一分钱，代价是慢。两边用同一套 SQL 迁移脚本同步数据，具体数字和取舍见「[方式二](#方式二cloudflare-workers--d1备用)」。
-
-## 相对上游做了什么
-
-### 🗑 删掉的
+### 删掉的
 
 | 模块 | 说明 |
 |---|---|
@@ -103,7 +92,7 @@
 | 换源集号对齐 | 同上 | 换源后不再跳集错位 |
 | 海报/封面本地磁盘缓存 | `src/app/api/image-proxy/route.ts` | 10 张海报 6.22s → 0.10s（第二次全命中） |
 
-## 功能特性
+## ✨ 功能特性
 
 - 🔍 **多源聚合搜索**：接多个苹果CMS 采集站，一次搜索返回全源结果，默认按「标题 + 类型 + 年份」聚合成一张卡，卡内列多源
 - ▶️ **在线播放**：ArtPlayer + HLS.js，支持换源、选集、倍速、画面比例
@@ -115,9 +104,21 @@
 - 📺 **电视直播 / 网络直播**：分组浏览、自动测速
 - 🏆 **豆瓣榜单 / 追番订阅**
 - 📡 **TVBox 订阅**：`/api/tvbox` 输出订阅配置（token 保护）
-- 👤 **注册体系**：邀请码、扫码登录、OIDC
+- 👤 **注册体系**：邀请码、扫码登录、OIDC、Turnstile 人机验证
 - ⚙️ **后台管理**：站点配置、视频源配置、用户管理、播放与体验默认值
-- 🏷 **版本面板**：右下角用户菜单显示 `v1.7.0`，面板内含上游更新看板
+- 🗓 **番剧时刻表**：AniList / Bangumi / YUC 三种数据源可选，按周展示当季新番更新时间
+- 🏷 **版本面板**：右下角用户菜单显示 `v1.7.1`，面板内含上游更新看板
+
+### 注意：部署后项目为空壳项目，无内置播放源和直播源，需要自行收集
+
+<details>
+  <summary>点击查看项目截图</summary>
+  <img src="public/screenshot1.png" alt="项目截图" style="max-width:600px">
+  <img src="public/screenshot2.png" alt="项目截图" style="max-width:600px">
+  <img src="public/screenshot3.png" alt="项目截图" style="max-width:600px">
+</details>
+
+### 请不要在 B站、小红书、微信公众号、抖音、今日头条或其他中国大陆社交平台发布视频或文章宣传本项目
 
 ## 技术栈
 
@@ -130,6 +131,17 @@
 | 存储 | Kvrocks（主站）· Cloudflare D1（备用） |
 | 部署 | Docker · Cloudflare Workers（`@opennextjs/cloudflare`）· EdgeOne Pages（上游自带，未验证） |
 | CI | GitHub Actions |
+
+## 两条线路
+
+同一份代码，两套部署，各有各的定位。域名均为私有资产，此处不列出。
+
+| 线路 | 存储 | 定位 | 实测首页 TTFB |
+|---|---|---|---|
+| **主站** | Kvrocks | 日常使用，性能优先 | **约 0.10s** |
+| **备用** | Cloudflare D1 | 免服务器、异地访问、灾备 | **约 0.84s** |
+
+备用线路走 Cloudflare Workers 免费版，不花一分钱，代价是慢。两边用同一套 SQL 迁移脚本同步数据，具体数字和取舍见「[方式二](#方式二cloudflare-workers--d1备用)」。
 
 ## 部署
 
@@ -200,31 +212,41 @@ bash scripts/d1-sync.sh --setup   # 交互式填 Token / Account ID / Database I
 - **单向**：VPS 是主库，Cloudflare 侧新产生的记录会被覆盖
 - **结构兜底**：同步前先跑几条 `ALTER TABLE` 补列，重复执行报错自动忽略
 
-## 版本与上游同步
+## 版本策略
 
-- **版本号**：`src/lib/version.ts` 的 `CURRENT_VERSION`、`VERSION.txt`、`package.json` 三处必须一致；一次上线 = 一个版本（功能 minor+1，纯修 patch+1，架构 major+1）
-- **纪事**：每次上线在 `PROJECT-HISTORY.md` 追加一行（版本 / 日期 / 提交 / 构建 / 一句话）
-- **上游基线**：`sync/upstream-state.json` 记录当前同步点（当前 `v227.1.0` / `a726372`）
-- **上游检测**：Actions「Upstream Watch」每天 UTC 18:00（北京 02:00）对比上游，有更新且不冲突就推 `auto/upstream-<sha>` 分支并开 PR，冲突则开 issue，**绝不直接动 main**
-- **落地一次上游更新**：
+**本仓库已冻结在 `v1.7.1`，不再跟随上游更新。** 最后一次同步的是上游 `v227.2.0`（`a9f08797`），只吃了两个主题：时刻表多数据源、bangumi-proxy 脚本改按需加载；上游的 tvbox 家族整体跳过。
+
+冻结不代表放弃维护，只保留两条窄通道：
+
+1. **安全补丁**：Next.js / OpenNext / 依赖出现 CVE 时，只升依赖，不动业务代码
+2. **救火型修复**：某个采集站接口变了、播放源批量失效，从上游 cherry-pick 单个 commit
+
+冻结期间怎么部署：
 
 ```bash
-bash sync/upstream-sync.sh --apply     # 白名单路径三方合并，冲突整体回滚
-bash sync/restamp.sh                   # 强制还原自己的版本号/品牌
-# 人工 review → 提交 → 构建 → 部署 → 在纪事补一行
+NEXT_PUBLIC_STORAGE_TYPE=d1 BUILD_TARGET=cloudflare pnpm build:cloudflare
+wrangler deploy --keep-vars        # --keep-vars 保住面板里已有的 USERNAME/PASSWORD 等
 ```
 
-白名单（只吃这些目录的改动）：`src/lib`、`src/app/api`、`src/app/play`、`src/app/admin`，配置在 `sync/sync-paths.conf`。
+三个容易忘的前提（踩过两次，别再踩）：
+
+- 构建必须带 `NEXT_PUBLIC_STORAGE_TYPE=d1`，否则 `getStorage()` 被摇树成 `null`，全站 500
+- `wrangler.toml` 里必须显式写 `workers_dev = false` / `preview_urls = false`，否则每次部署都会把关掉的泛域名重新打开
+- 部署完跑一遍回归：`/login` 200、`/probe.txt` 200、`DELETE /api/playrecords` 401（不是 403）
+
+想解冻就看 `PROJECT-HISTORY.md` 里的冻结章节，里面有当时的完整上下文和恢复步骤。
+
+**历史工具链仍然保留**（`sync/` + `.github/workflows/upstream-watch.yml`）：检测、三方合并、重打版本号，`bash sync/upstream-sync.sh --apply` 加白名单路径三方合并，冲突整体回滚。白名单在 `sync/sync-paths.conf`。
 
 ## 文档索引
 
 | 文件 | 内容 |
 |---|---|
 | `PROJECT-HISTORY.md` | **项目纪事**：定位、时间线、每个版本的改动与实测数据、版本号规则、部署回滚、踩过的坑、待办 |
-| `docs/handover.md` | **交接说明**：现状快照、基线数据、否决清单、工具链速查、接手第一小时。**新人先读这份** |
+| `docs/handover.md` | **交接说明**：现状快照、基线数据、否决清单、工具链速查、接手第一小时 |
 | `docs/server-deploy.md` | **服务器部署手册**：Docker + Kvrocks 从零装机、反向代理、备份回滚、多机共用仓库 |
 | `docs/cloudflare-deploy.md` | **Cloudflare 部署教程**：D1 方案细节、成本对照、验收清单、一页速查 |
-| `docs/decisions.md` | 已否决的优化方向与理由（别再提） |
+| `docs/decisions.md` | 已否决的优化方向与理由 |
 | `sync/README.md` | 上游同步工具链说明：检测、打补丁、三方合并、重打版本号 |
 | `sync/upstream-state.json` | 当前同步基线，站内面板与 Actions 都读这份 |
 | `migrations/` | D1 表结构，共 15 个文件，**Cloudflare 上必须全跑** |
@@ -267,19 +289,38 @@ Cloudflare 侧额外需要 `D1_DATABASE_ID`（GitHub Secrets），见上方部�
 **Q：`workers.dev` 域名打不开？**
 国内访问质量差，绑自定义域名。
 
-## 免责声明
+## 安全与隐私提醒
 
-本站仅提供影视信息的聚合搜索，所有内容均来自第三方站点，本站不存储任何视频资源，不对内容的准确性与合法性负责。
+### 请设置密码保护并关闭公网注册
 
-本项目仅供个人学习与自用，请勿用于公开传播、商业用途或其他违反法律法规的场景。
+为了安全和避免潜在的法律风险，部署时**强烈建议关闭公网注册**：
+
+### 部署要求
+
+1. **设置环境变量 `PASSWORD`**：为实例设置强密码，别用默认值
+2. **仅供个人使用**：请勿将实例链接公开分享或传播
+3. **遵守当地法律**：请确保使用行为符合当地法律法规
+
+### 重要声明
+
+- 本项目仅供学习和个人使用
+- 站点仅提供影视信息的聚合搜索，所有内容均来自第三方站点，不存储任何视频资源，不对内容的准确性与合法性负责
+- 请勿将部署的实例用于商业用途或公开服务
+- 如因公开分享导致的任何法律问题，需自行承担责任
+- 本项目不在中国大陆地区提供服务。如有该项目在向中国大陆地区提供服务，属个人行为。在该地区使用所产生的法律风险及责任，属于使用者个人行为，与本项目无关，须自行承担全部责任。特此声明
 
 ## License
 
-基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT License）修改，本仓库的修改部分同样遵循 MIT。上游的版权声明与致谢予以保留。
+基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT License）修改，本仓库的修改部分同样遵循 MIT，上游的版权声明与致谢予以保留。
+
+[MIT](LICENSE) © 2025-2026 Nova 影库 & Contributors
 
 ## 致谢
 
-- [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)
-- [LunaTV](https://github.com/MoonTechLab/LunaTV)
-- [OpenNext](https://opennext.js.org/) · Cloudflare Workers / D1
-- ArtPlayer、HLS.js、Next.js、TailwindCSS 等开源项目
+- [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus) — 本仓库的上游，MIT 授权。
+- [MoonTV](https://github.com/MoonTechLab/LunaTV) — 再往上一层的起点，站在巨人的肩膀上。
+- [OpenNext](https://opennext.js.org/) — 让 Next.js 跑在 Cloudflare Workers 上。
+- [Cloudflare Workers](https://workers.cloudflare.com/) / [D1](https://developers.cloudflare.com/d1/) — 备用线路免服务器方案。
+- [ArtPlayer](https://github.com/zhw2590582/ArtPlayer) — 网页播放器。
+- [HLS.js](https://github.com/video-dev/hls.js/) — HLS 流媒体播放支持。
+- 感谢所有提供免费影视接口的站点。
