@@ -4,7 +4,7 @@
   <img src="public/logo.png" alt="Nova 影库" width="120">
 </div>
 
-> 🎬 **Nova 影库** 是基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT）深度裁剪的个人影视聚合站。上游是「什么都能装」的全家桶，这里是「只留搜索和播放」：砍掉弹幕、漫画、电子书、音乐、私人影库等模块，把搜索与播放的坑逐个填平。
+> 🎬 **Nova 影库** 是基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（CC BY-NC-SA 4.0）深度裁剪的个人影视聚合站。上游是「什么都能装」的全家桶，这里是「只留搜索和播放」：砍掉弹幕、漫画、电子书、音乐、私人影库等模块，把搜索与播放的坑逐个填平。
 
 > ⚠️ 本仓库是个人自用的定制分支，**不持续跟随上游更新**，当前停在 `v1.7.1`。不提供公开服务、不分发镜像、不接受功能请求。
 
@@ -16,7 +16,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)
 ![Docker](https://img.shields.io/badge/Docker-ready-blue?logo=docker)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare_Workers-D1-F38020?logo=cloudflare)
-![License](https://img.shields.io/badge/License-MIT-green)
+![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-lightgrey)
 
 </div>
 
@@ -341,13 +341,15 @@ Cloudflare 侧额外需要 `D1_DATABASE_ID`（GitHub Secrets），见上方部�
 
 ## License
 
-基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus)（MIT License）修改，本仓库的修改部分同样遵循 MIT，上游的版权声明与致谢予以保留。
+基于 [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus) 修改，许可证沿用上游 `LICENSE` 文件：[**CC BY-NC-SA 4.0**](LICENSE)（署名 — 非商业性使用 — 相同方式共享）。上游的版权声明与致谢一并保留。
 
-[MIT](LICENSE) © 2025-2026 Nova 影库 & Contributors
+> 说明：上游 README 的徽章写的是 MIT，但其仓库内的 `LICENSE` 文件实际为 CC BY-NC-SA 4.0。法律上以 `LICENSE` 文件为准，本仓库按上游 LICENSE 原文沿用，未做改动。
+
+[CC BY-NC-SA 4.0](LICENSE) © 2025 MoonTV & Contributors © 2025-2026 Nova 影库 & Contributors
 
 ## 致谢
 
-- [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus) — 本仓库的上游，MIT 授权。
+- [MoonTVPlus](https://github.com/mtvpls/MoonTVPlus) — 本仓库的上游，CC BY-NC-SA 4.0 授权。
 - [MoonTV](https://github.com/MoonTechLab/LunaTV) — 再往上一层的起点，站在巨人的肩膀上。
 - [OpenNext](https://opennext.js.org/) — 让 Next.js 跑在 Cloudflare Workers 上。
 - [Cloudflare Workers](https://workers.cloudflare.com/) / [D1](https://developers.cloudflare.com/d1/) — 备用线路免服务器方案。

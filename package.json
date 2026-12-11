@@ -1,6 +1,7 @@
 {
   "name": "moontv",
   "version": "1.7.1",
+  "license": "CC-BY-NC-SA-4.0",
   "private": true,
   "scripts": {
     "dev": "pnpm gen:manifest && node server.js",
