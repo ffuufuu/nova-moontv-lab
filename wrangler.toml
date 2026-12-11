@@ -47,6 +47,5 @@ BUILD_TARGET = "cloudflare"
 CRON_WAIT_FOR_COMPLETION = "true"
 # 存储类型：CF 上必须用 D1（运行时也要有，供 SSR / API 路由读取）
 NEXT_PUBLIC_STORAGE_TYPE = "d1"
-# 账号密码不要提交真实值：部署时用 `wrangler deploy --keep-vars` 保留面板里已有的
-USERNAME = "your-username"
-PASSWORD = "your-password"
+# 登录账号密码不写在这里，改用加密变量（wrangler secret put USERNAME / PASSWORD），
+# 部署时不会被覆盖，也不会进仓库。

@@ -518,3 +518,9 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **历史级**：多轮 `git filter-repo` 重写后，全历史扫描个人邮箱、两处域名、订阅 token、站长账号密码，命中数均为 0。
 - **公开面**：`nova-moontv-lab` 为全新仓库，旧库改名转私有后已删除，旧提交按 SHA 访问一律 404。9 个工作流仍为禁用，secret scanning 与 push protection 已开。
 - **结论**：主库私有自用、lab 公开展示，两边 HEAD 一致（标签 `v1.7.1`），站点未受影响。
+
+## 2026-12-12 恢复「AI 设定」面板 + 账号密码转加密变量
+
+- 后台 AI 配置面板在两笔「精简」提交里被摘掉（`chore(精简)` / `fix(精简)`），`AIConfigComponent` 成了没人渲染的死代码，界面上自然找不到 AI 问片开关。本次把「AI 设定」折叠页挂回去，插在原占位注释 `{/* AI配置标签 */}` 处。
+- 部署踩坑：`wrangler deploy --keep-vars` 只保**加密变量**，明文 `USERNAME`/`PASSWORD` 会被 `wrangler.toml` 的占位符覆盖，后台直接登不上。改为 `wrangler secret put` 设加密变量，并从 `wrangler.toml` 删掉这两个键。
+- 回归：`/login` 200、首页 307、`/api/ai/chat` 401（路由在）、绑定清单含 `DB`(D1) + `WATCH_ROOM`(Durable Object) + 两个 secret。

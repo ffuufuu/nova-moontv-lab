@@ -20300,6 +20300,16 @@ function AdminPageClient() {
             </CollapsibleTab>
 
             {/* AI配置标签 */}
+            <CollapsibleTab
+              title='AI 设定'
+              icon={
+                <Bot size={20} className='text-gray-600 dark:text-gray-400' />
+              }
+              isExpanded={expandedTabs.aiConfig}
+              onToggle={() => toggleTab('aiConfig')}
+            >
+              <AIConfigComponent config={config} refreshConfig={fetchConfig} />
+            </CollapsibleTab>
 
             {/* 邮件配置标签 */}
             <CollapsibleTab

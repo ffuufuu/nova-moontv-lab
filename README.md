@@ -62,7 +62,7 @@
 | 豆瓣评论 / AI 评论 | 评论抓取与相似推荐整体下线 |
 | 电子书、漫画、音乐 | 三个模块的页面与 API 一并删除 |
 | 私人影库 | OpenList / Emby / 小雅接入移除 |
-| AI 高级推荐 | 移除 |
+| AI 高级推荐 | 推荐位算法移除；**AI 问片（对话找片）保留**，后台「AI 设定」面板可用 |
 | 网盘 / 磁力 / Emby / OPDS | 四类附加聚合移除 |
 | Telegram 机器人 | 移除 |
 | 原版 CI | 上游自带的多条自动构建流水线改为仅手动触发 |
@@ -134,7 +134,7 @@
 - 🏆 **豆瓣榜单 / 追番订阅**
 - 📡 **TVBox 订阅**：`/api/tvbox` 输出订阅配置（token 保护）
 - 👤 **注册体系**：邀请码、扫码登录、OIDC、Turnstile 人机验证
-- ⚙️ **后台管理**：站点配置、视频源配置、用户管理、播放与体验默认值
+- ⚙️ **后台管理**：站点配置、视频源配置、用户管理、播放与体验默认值、AI 设定（AI 问片开关与模型）
 - 🗓 **番剧时刻表**：AniList / Bangumi / YUC 三种数据源可选，按周展示当季新番更新时间
 - 🏷 **版本面板**：右下角用户菜单显示 `v1.7.1`，面板内含上游更新看板
 
@@ -254,7 +254,7 @@ bash scripts/d1-sync.sh --setup   # 交互式填 Token / Account ID / Database I
 
 ```bash
 NEXT_PUBLIC_STORAGE_TYPE=d1 BUILD_TARGET=cloudflare pnpm build:cloudflare
-wrangler deploy --keep-vars        # --keep-vars 保住面板里已有的 USERNAME/PASSWORD 等
+wrangler deploy                    # USERNAME/PASSWORD 用加密变量，部署不会覆盖
 ```
 
 三个容易忘的前提（踩过两次，别再踩）：
@@ -262,6 +262,7 @@ wrangler deploy --keep-vars        # --keep-vars 保住面板里已有的 USERNA
 - 构建必须带 `NEXT_PUBLIC_STORAGE_TYPE=d1`，否则 `getStorage()` 被摇树成 `null`，全站 500
 - `wrangler.toml` 里必须显式写 `workers_dev = false` / `preview_urls = false`，否则每次部署都会把关掉的泛域名重新打开
 - 部署完跑一遍回归：`/login` 200、`/probe.txt` 200、`DELETE /api/playrecords` 401（不是 403）
+- 站长账号密码只放加密变量（`wrangler secret put`），`wrangler.toml` 里不写真实值；带 `--keep-vars` 只保加密变量，别指望它保住明文变量
 
 想解冻就看 `PROJECT-HISTORY.md` 里的冻结章节，里面有当时的完整上下文和恢复步骤。
 
@@ -290,8 +291,8 @@ wrangler deploy --keep-vars        # --keep-vars 保住面板里已有的 USERNA
 | `STORAGE_TYPE` | 存储类型，Docker 用 `kvrocks`，Cloudflare 用 `d1` |
 | `KVROCKS_URL` | Kvrocks 连接地址（仅 Docker） |
 | `NEXT_PUBLIC_STORAGE_TYPE` | 前端可见的存储类型，必须与 `STORAGE_TYPE` 一致 |
-| `USERNAME` | 站长用户名（站长走环境变量校验，不入库） |
-| `PASSWORD` | 站点访问密码 |
+| `USERNAME` | 站长用户名（站长走环境变量校验，不入库）；Workers 上用 `wrangler secret put USERNAME` 设加密变量 |
+| `PASSWORD` | 站点访问密码；Workers 上用 `wrangler secret put PASSWORD` 设加密变量 |
 | `NEXT_PUBLIC_SITE_NAME` | 站点名称 |
 | `ENABLE_TVBOX_SUBSCRIBE` | 是否开启 TVBox 订阅输出 |
 | `TVBOX_SUBSCRIBE_TOKEN` | TVBox 订阅令牌 |
