@@ -15,6 +15,7 @@ import {
 
 import { isAnimeCategoryText } from '@/lib/anime-keyword-expr';
 import { createAnime4KRenderer } from '@/lib/anime4k';
+import { createCASRenderer } from '@/lib/cas-sharpen';
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import {
   clearDanmakuCacheByTitle,
@@ -602,11 +603,35 @@ function PlayPageClient() {
   const anime4kEnabledRef = useRef(anime4kEnabled);
   const anime4kModeRef = useRef(anime4kMode);
   const anime4kScaleRef = useRef(anime4kScale);
+
+  // 画质锐化（WebGL2，轻量）状态
+  const [sharpenEnabled, setSharpenEnabled] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('enable_sharpen') === 'true';
+    }
+    return false;
+  });
+  const [sharpenStrength, setSharpenStrength] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const v = localStorage.getItem('sharpen_strength');
+      if (v !== null) return parseFloat(v);
+    }
+    return 0.35;
+  });
+  const sharpenRef = useRef<any>(null);
+  const sharpenEnabledRef = useRef(sharpenEnabled);
+  const sharpenStrengthRef = useRef(sharpenStrength);
+
   useEffect(() => {
     anime4kEnabledRef.current = anime4kEnabled;
     anime4kModeRef.current = anime4kMode;
     anime4kScaleRef.current = anime4kScale;
   }, [anime4kEnabled, anime4kMode, anime4kScale]);
+
+  useEffect(() => {
+    sharpenEnabledRef.current = sharpenEnabled;
+    sharpenStrengthRef.current = sharpenStrength;
+  }, [sharpenEnabled, sharpenStrength]);
 
   // 检测WebGPU支持
   useEffect(() => {
@@ -2556,17 +2581,20 @@ function PlayPageClient() {
     useRef<NetdiskHlsPlaybackMode | null>(null);
   const activeNativeHlsAdBlockRef = useRef<boolean | null>(null);
   const syncAnime4KCanvasFlip = (flip?: string) => {
-    const canvas = anime4kRef.current?.canvas as HTMLCanvasElement | undefined;
-    if (!canvas) return;
-
     const currentFlip = flip || artPlayerRef.current?.flip || 'normal';
-    canvas.style.transformOrigin = 'center center';
-    canvas.style.transform =
+    const transform =
       currentFlip === 'horizontal'
         ? 'scaleX(-1)'
         : currentFlip === 'vertical'
           ? 'scaleY(-1)'
           : 'none';
+
+    const canvases = [anime4kRef.current?.canvas, sharpenRef.current?.canvas];
+    canvases.forEach((canvas) => {
+      if (!canvas) return;
+      canvas.style.transformOrigin = 'center center';
+      canvas.style.transform = transform;
+    });
   };
   const customSubtitleInputRef = useRef<HTMLInputElement | null>(null);
   const customSubtitleRef = useRef<CustomSubtitleState | null>(null);
@@ -4810,6 +4838,8 @@ function PlayPageClient() {
 
     // 先清理Anime4K，避免GPU纹理错误
     await cleanupAnime4K();
+    // 锐化画布同样要拆掉，否则会叠在已销毁的 video 上
+    await cleanupSharpen();
 
     if (artPlayerRef.current) {
       try {
@@ -5082,6 +5112,12 @@ function PlayPageClient() {
   const toggleAnime4K = async (enabled: boolean) => {
     try {
       if (enabled) {
+        // 与锐化互斥，避免两套画布叠加
+        if (sharpenEnabledRef.current) {
+          await cleanupSharpen();
+          setSharpenEnabled(false);
+          localStorage.setItem('enable_sharpen', 'false');
+        }
         await initAnime4K();
       } else {
         await cleanupAnime4K();
@@ -5120,6 +5156,165 @@ function PlayPageClient() {
       }
     } catch (err) {
       console.error('更改超分倍数失败:', err);
+    }
+  };
+
+  // ===== 画质锐化（WebGL2，单 pass，不放大分辨率）=====
+  const initSharpen = async () => {
+    if (!artPlayerRef.current?.video) return;
+
+    let outputCanvas: HTMLCanvasElement | null = null;
+
+    try {
+      if (sharpenRef.current) {
+        sharpenRef.current.controller?.stop?.();
+        sharpenRef.current = null;
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+
+      const video = artPlayerRef.current.video as HTMLVideoElement;
+
+      if (!video.videoWidth || !video.videoHeight) {
+        await new Promise<void>((resolve) => {
+          const handler = () => {
+            video.removeEventListener('loadedmetadata', handler);
+            resolve();
+          };
+          video.addEventListener('loadedmetadata', handler);
+          if (video.videoWidth && video.videoHeight) {
+            video.removeEventListener('loadedmetadata', handler);
+            resolve();
+          }
+        });
+      }
+      if (!video.videoWidth || !video.videoHeight) {
+        throw new Error('无法获取视频尺寸');
+      }
+
+      outputCanvas = document.createElement('canvas');
+      const container = artPlayerRef.current.template.$video.parentElement;
+      // 尺寸由渲染器在首帧按视频原生尺寸设置，这里只负责铺满容器
+      outputCanvas.style.position = 'absolute';
+      outputCanvas.style.top = '0';
+      outputCanvas.style.left = '0';
+      outputCanvas.style.width = '100%';
+      outputCanvas.style.height = '100%';
+      outputCanvas.style.objectFit = 'contain';
+      outputCanvas.style.cursor = 'pointer';
+      outputCanvas.style.zIndex = '1';
+      outputCanvas.style.backgroundColor = 'transparent';
+
+      outputCanvas.addEventListener('click', () => {
+        if (artPlayerRef.current) artPlayerRef.current.toggle();
+      });
+      outputCanvas.addEventListener('dblclick', () => {
+        if (artPlayerRef.current) {
+          artPlayerRef.current.fullscreen = !artPlayerRef.current.fullscreen;
+        }
+      });
+
+      video.style.opacity = '0';
+      video.style.pointerEvents = 'none';
+      video.style.position = 'absolute';
+      video.style.zIndex = '-1';
+
+      container.insertBefore(outputCanvas, video);
+
+      const controller = createCASRenderer({
+        video,
+        canvas: outputCanvas,
+        strength: sharpenStrengthRef.current,
+        onPerfDrop: () => {
+          void (async () => {
+            await cleanupSharpen();
+            setSharpenEnabled(false);
+            localStorage.setItem('enable_sharpen', 'false');
+            if (artPlayerRef.current) {
+              artPlayerRef.current.notice.show = '锐化已自动关闭（设备性能不足）';
+            }
+          })();
+        },
+        onError: () => {
+          void (async () => {
+            await cleanupSharpen();
+            setSharpenEnabled(false);
+            localStorage.setItem('enable_sharpen', 'false');
+            if (artPlayerRef.current) {
+              artPlayerRef.current.notice.show = '该片源不支持锐化（跨域限制）';
+            }
+          })();
+        },
+      });
+
+      sharpenRef.current = { controller, canvas: outputCanvas };
+      syncAnime4KCanvasFlip();
+
+      if (artPlayerRef.current) {
+        artPlayerRef.current.notice.show = '画质锐化已开启';
+      }
+    } catch (err) {
+      console.error('初始化锐化失败:', err);
+      if (artPlayerRef.current) {
+        artPlayerRef.current.notice.show =
+          '锐化启用失败：' + (err instanceof Error ? err.message : '未知错误');
+      }
+      if (outputCanvas && outputCanvas.parentNode) {
+        outputCanvas.parentNode.removeChild(outputCanvas);
+      }
+      if (artPlayerRef.current?.video) {
+        artPlayerRef.current.video.style.opacity = '1';
+        artPlayerRef.current.video.style.pointerEvents = 'auto';
+        artPlayerRef.current.video.style.position = '';
+        artPlayerRef.current.video.style.zIndex = '';
+      }
+    }
+  };
+
+  const cleanupSharpen = async () => {
+    if (!sharpenRef.current) return;
+    try {
+      sharpenRef.current.controller?.stop?.();
+      if (sharpenRef.current.canvas && sharpenRef.current.canvas.parentNode) {
+        sharpenRef.current.canvas.parentNode.removeChild(sharpenRef.current.canvas);
+      }
+      sharpenRef.current = null;
+
+      if (artPlayerRef.current?.video) {
+        artPlayerRef.current.video.style.opacity = '1';
+        artPlayerRef.current.video.style.pointerEvents = 'auto';
+        artPlayerRef.current.video.style.position = '';
+        artPlayerRef.current.video.style.zIndex = '';
+      }
+    } catch (err) {
+      console.warn('清理锐化时出错:', err);
+    }
+  };
+
+  const toggleSharpen = async (enabled: boolean) => {
+    try {
+      if (enabled) {
+        // 与超分互斥，避免两套画布叠加
+        if (anime4kEnabledRef.current) {
+          await cleanupAnime4K();
+          setAnime4kEnabled(false);
+          localStorage.setItem('enable_anime4k', 'false');
+        }
+        await initSharpen();
+      } else {
+        await cleanupSharpen();
+      }
+      setSharpenEnabled(enabled);
+      localStorage.setItem('enable_sharpen', String(enabled));
+    } catch (err) {
+      console.error('切换锐化状态失败:', err);
+    }
+  };
+
+  const changeSharpenStrength = async (strength: number) => {
+    setSharpenStrength(strength);
+    localStorage.setItem('sharpen_strength', strength.toString());
+    if (sharpenRef.current?.controller?.setStrength) {
+      sharpenRef.current.controller.setStrength(strength);
     }
   };
 
@@ -8286,6 +8481,42 @@ function PlayPageClient() {
               }
             ] : []),
             {
+              name: '画质锐化',
+              html: '画质锐化',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="#ffffff" stroke-width="2"/></svg>',
+              switch: sharpenEnabledRef.current,
+              onSwitch: async function (item: any) {
+                const newVal = !item.switch;
+                await toggleSharpen(newVal);
+                return newVal;
+              },
+            },
+            {
+              name: '锐化强度',
+              html: '锐化强度',
+              selector: [
+                {
+                  html: '轻',
+                  value: '0.2',
+                  default: Math.abs(sharpenStrengthRef.current - 0.2) < 0.01,
+                },
+                {
+                  html: '标准',
+                  value: '0.35',
+                  default: Math.abs(sharpenStrengthRef.current - 0.35) < 0.01,
+                },
+                {
+                  html: '强',
+                  value: '0.55',
+                  default: Math.abs(sharpenStrengthRef.current - 0.55) < 0.01,
+                },
+              ],
+              onSelect: async function (item: any) {
+                await changeSharpenStrength(parseFloat(item.value));
+                return item.html;
+              },
+            },
+            {
               name: '跳过片头片尾',
               html: '跳过片头片尾',
               switch: skipConfigRef.current.enable,
@@ -9107,6 +9338,13 @@ function PlayPageClient() {
           // 标记播放器已就绪，触发 usePlaySync 设置事件监听器
           setPlayerReady(true);
           console.log('[PlayPage] Player ready, triggering sync setup');
+
+          // 换集/换源会重建播放器，锐化需要重新挂载
+          if (sharpenEnabledRef.current) {
+            window.setTimeout(() => {
+              void initSharpen();
+            }, 300);
+          }
 
           // 应用进度条图标配置 - 尽早执行
           const applyProgressThumbConfig = () => {
@@ -10583,6 +10821,8 @@ function PlayPageClient() {
 
       // 清理Anime4K
       cleanupAnime4K();
+      // 清理锐化
+      cleanupSharpen();
 
       // 销毁播放器实例
       cleanupPlayer();

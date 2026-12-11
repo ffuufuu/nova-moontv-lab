@@ -524,3 +524,12 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - 后台 AI 配置面板在两笔「精简」提交里被摘掉（`chore(精简)` / `fix(精简)`），`AIConfigComponent` 成了没人渲染的死代码，界面上自然找不到 AI 问片开关。本次把「AI 设定」折叠页挂回去，插在原占位注释 `{/* AI配置标签 */}` 处。
 - 部署踩坑：`wrangler deploy --keep-vars` 只保**加密变量**，明文 `USERNAME`/`PASSWORD` 会被 `wrangler.toml` 的占位符覆盖，后台直接登不上。改为 `wrangler secret put` 设加密变量，并从 `wrangler.toml` 删掉这两个键。
 - 回归：`/login` 200、首页 307、`/api/ai/chat` 401（路由在）、绑定清单含 `DB`(D1) + `WATCH_ROOM`(Durable Object) + 两个 secret。
+
+## 2026-12-12 画质锐化（WebGL2，手机可用）
+
+- **背景**：原版超分走 `anime4k-webgpu`，每帧把视频从硬解直通拷进 GPU 纹理再跑多层 CNN，手机上打破零拷贝、发热掉帧，且对真人片有油画感。用户诉求是「手机和电脑都真正跑得动」。
+- **新增** `src/lib/cas-sharpen.ts`：WebGL2 单 fragment pass 的对比度自适应锐化。输出尺寸 = 视频原生尺寸（不放大），平坦区几乎不动、细节区才加压，末尾夹回局部极值防白边。帧循环优先用 `requestVideoFrameCallback`，回退 rAF。
+- **自动降级**：单帧上传+绘制耗时 EMA 超过 13ms 连续 90 帧 → 自动关闭并提示「设备性能不足」；跨域读帧抛 SecurityError → 自动关闭并提示「该片源不支持锐化」，原始 video 恢复显示。
+- **交互**：播放器设置新增「画质锐化」开关与「锐化强度」（轻 0.2 / 标准 0.35 / 强 0.55），状态存 `enable_sharpen` / `sharpen_strength`；与 Anime4K 超分互斥，开一个自动关另一个；换集重建播放器后自动重新挂载。
+- **定位说明**：锐化不增加信息，只提高边缘对比度，主观更「实」。真糊（1080p 标称但码率 1–1.5Mbps）靠它救不回来，仍以换更高码率源为主。
+- 回归：构建通过（`.open-next` 产物含锐化代码），部署版本 `b360c9a8-32bd-483e-8b15-aeedd3fb6e46`，`/login` 200、首页 307、绑定清单 9 项含 USERNAME/PASSWORD secret。
