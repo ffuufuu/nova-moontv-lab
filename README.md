@@ -49,9 +49,13 @@
 
 站点域名属于私人资产，不在本仓库公开。下面的架构描述与技术细节都不依赖具体域名。
 
-## 🗑 相对上游做了什么
+## 🎉 相对上游做了什么
 
-### 删掉的
+上游是「什么都能装」的全家桶，这里是按自己的用法重造了一遍。相对上游基线 `v227.1.0` 改了 **258 个文件（+20940 / −38876 行）**，自 `v1.0.0` 起累计 **106 个提交、16 个版本**（`v1.0.0` → `v1.7.1`）。
+
+一句话概括：删掉用不上的模块，把搜索和播放的坑逐个填平，再补一套自己的工程体系与安全加固。
+
+### 🗑 删掉的
 
 | 模块 | 说明 |
 |---|---|
@@ -64,18 +68,44 @@
 | Telegram 机器人 | 移除 |
 | 原版 CI | 上游自带的多条自动构建流水线改为仅手动触发 |
 
-### ➕ 加的
+### ✨ 自己加的
+
+#### 播放体验
 
 - **全屏选集抽屉**（`src/components/FullscreenEpisodeDrawer.tsx`）：用 `createPortal` 挂到全屏元素上，解决全屏 API 下页面其他 DOM 会被排除的问题
 - **播放与体验默认值**：后台统一配置 17 项播放/搜索默认值，站点启动时下发到客户端本地，本机已设置的项不受影响
 - **播放器下方工具条开关**：后台可控制那排外部打开按钮的显隐
+- **换源三件套**：连续 2 次致命错误自动换源、记住上次成功的源（`moontv:lastGoodSource`）、换源后集号对齐不再跳集
+- **短剧竖屏模式**：短剧自动进入竖屏播放
 - **品牌统一**：站点名、AI 人设、邮件模板等全部改为「Nova 影库」
-- **版本面板**（`src/components/VersionPanel.tsx`）：含上游更新看板、自动同步节奏、该版增量统计、检测记录跳转
-- **Cloudflare Workers 线路**：`wrangler.toml` + `cloudflare-worker.ts` + `.github/workflows/cloudflare-deploy.yml`，免费版可跑
-- **D1 数据同步脚本**：`scripts/d1-export.py` / `scripts/d1-sync.py`，VPS → Cloudflare 单向灌数据
-- **上游同步工具链**（`sync/` + `.github/workflows/upstream-watch.yml`）：检测、三方合并、重打版本号
 
-### ⚡ 性能与稳定性（v1.1.0 之后逐版积累）
+#### 版本体系
+
+- **单一真值版本号**：`src/lib/version.ts` / `VERSION.txt` / `package.json` 三处由构建期校验，一次上线一个版本（功能 minor+1、纯修 patch+1、架构 major+1）
+- **版本面板**（`src/components/VersionPanel.tsx`）：用户菜单显示当前版本，面板内含上游更新看板、该版增量统计、检测记录跳转
+- **项目纪事**：`PROJECT-HISTORY.md` 记每次上线的版本、提交、构建号与实测数据，连踩过的坑都逐条编号（目前 24 条）
+
+#### 双线路部署
+
+- **Kvrocks 主站**：Docker 双容器（core + kvrocks），三条命令起站，数据全在卷里，容器随便重建
+- **Cloudflare Workers 备用线路**：`wrangler.toml` + `cloudflare-worker.ts` + `.github/workflows/cloudflare-deploy.yml`，OpenNext 打包，免费版可跑，静态资源走 Assets、数据存 D1
+- **D1 数据同步**：`scripts/d1-export.py` / `scripts/d1-sync.py`，VPS → Cloudflare 单向灌数据，幂等、只搬四类、带结构兜底
+
+#### 上游同步工具链（历史保留）
+
+- `sync/` + `.github/workflows/upstream-watch.yml`：每天比对上游，有更新且不冲突就推分支开 PR，冲突则开 issue，**绝不直接动 main**；`upstream-sync.sh --apply` 做白名单路径三方合并，冲突整体回滚
+- 现已在 `v1.7.1` 冻结，只留安全补丁与救火两条通道，见「[版本策略](#版本策略)」
+
+#### 安全加固
+
+- **Turnstile**：登录、注册双开关，Cloudflare 侧零代码
+- **WAF 自定义规则 5 条**（免费版上限）：扫描器 IP 拦截、敏感路径 / 工具 UA / 异常方法合并拦截、外站 referer 访问 API 走质询、`cf.threat_score` 评分兜底
+- **方法白名单修事故**：规则最初只放行 GET/POST/HEAD/OPTIONS，把删除播放记录的 `DELETE` 挡成 403，扩到 GET/POST/HEAD/OPTIONS/DELETE/PUT/PATCH 后恢复
+- **关闭 `workers.dev` 泛域名与预览 URL**：只走自有域名路由，`wrangler.toml` 里写死，防止每次部署被重新打开
+- **Worker 实时问题告警**：运行时报错直接发邮件，不用等「某天想起来打开看看」
+- **去掉技术栈指纹**：响应头移除 `x-powered-by`
+
+### ⚡ 搜索与稳定性（实测数据）
 
 | 改动 | 位置 | 效果 |
 |---|---|---|
