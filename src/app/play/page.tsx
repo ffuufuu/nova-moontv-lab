@@ -670,6 +670,14 @@ function PlayPageClient() {
     }
     return false;
   });
+  // 音频延后（毫秒），用于音画不同步的源
+  const [audioOffset, setAudioOffset] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const v = localStorage.getItem('audio_offset');
+      if (v !== null) return Number(v) || 0;
+    }
+    return 0;
+  });
   const [audioGain, setAudioGain] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       const v = localStorage.getItem('audio_gain');
@@ -689,6 +697,7 @@ function PlayPageClient() {
   const audioEnhancerReadyRef = useRef(false);
   const audioVoiceRef = useRef(audioVoice);
   const audioGainRef = useRef(audioGain);
+  const audioOffsetRef = useRef(audioOffset);
 
   // 画质面板：风格 / 锐化 / 去块
   const [pictureStyle, setPictureStyle] = useState<PictureStyle>(() => {
@@ -737,7 +746,8 @@ function PlayPageClient() {
   useEffect(() => {
     audioVoiceRef.current = audioVoice;
     audioGainRef.current = audioGain;
-  }, [audioVoice, audioGain]);
+    audioOffsetRef.current = audioOffset;
+  }, [audioVoice, audioGain, audioOffset]);
 
   useEffect(() => {
     pictureStyleRef.current = pictureStyle;
@@ -2736,16 +2746,18 @@ function PlayPageClient() {
     if (!video) return;
     const voice = audioVoiceRef.current;
     const gainDb = audioGainRef.current;
-    if (!voice && gainDb === 0) {
+    const delayMs = audioOffsetRef.current;
+    if (!voice && gainDb === 0 && delayMs === 0) {
       // 没开任何增强就不动音频，保持原生直通
       if (audioEnhancerReadyRef.current) {
-        await getAudioEnhancer(video).apply({ voice: false, gainDb: 0 });
+        await getAudioEnhancer(video).apply({ voice: false, gainDb: 0, delayMs: 0 });
       }
       return;
     }
     const ok = await getAudioEnhancer(video).apply({
       voice,
       gainDb,
+      delayMs,
     });
     audioEnhancerReadyRef.current = ok;
     if (!ok && artPlayerRef.current) {
@@ -5592,6 +5604,14 @@ function PlayPageClient() {
     setAudioVoice(on);
     audioVoiceRef.current = on;
     localStorage.setItem('audio_voice', on ? '1' : '0');
+    void syncAudioEnhance();
+  };
+
+  const chooseAudioOffset = (ms: number) => {
+    const next = Math.min(2000, Math.max(0, Math.round(ms / 100) * 100));
+    setAudioOffset(next);
+    audioOffsetRef.current = next;
+    localStorage.setItem('audio_offset', String(next));
     void syncAudioEnhance();
   };
 
@@ -11812,8 +11832,8 @@ function PlayPageClient() {
                           <div className='grid grid-cols-3 gap-1'>
                             {[
                               { db: 0, label: '原声' },
-                              { db: 3, label: '+3dB' },
                               { db: 6, label: '+6dB' },
+                              { db: 12, label: '+12dB' },
                             ].map((option) => {
                               const active = audioGain === option.db;
                               return (
@@ -11832,8 +11852,33 @@ function PlayPageClient() {
                             })}
                           </div>
 
+                          <div className='flex items-center justify-between mt-2'>
+                            <span className='text-[11px] text-white/45'>音画同步</span>
+                            <div className='flex items-center gap-1'>
+                              <button
+                                type='button'
+                                onClick={() => chooseAudioOffset(audioOffset - 100)}
+                                className='w-7 h-7 rounded-md bg-white/12 text-white/85 hover:bg-white/20 text-[13px] leading-none'
+                                aria-label='音频提前 100ms'
+                              >
+                                −
+                              </button>
+                              <span className='w-[52px] text-center text-[12px] text-white/85 tabular-nums'>
+                                {audioOffset}ms
+                              </span>
+                              <button
+                                type='button'
+                                onClick={() => chooseAudioOffset(audioOffset + 100)}
+                                className='w-7 h-7 rounded-md bg-white/12 text-white/85 hover:bg-white/20 text-[13px] leading-none'
+                                aria-label='音频延后 100ms'
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+
                           <p className='mt-2 text-[10px] leading-relaxed text-white/35'>
-                            人声增强提中频并压动态，适合台词被配乐盖住的老片。跨域直通源可能无效。
+                            人声增强提中频并压动态，适合台词被配乐盖住的老片。音画同步是「把音频往后推」，音频比画面快时往右调；音频慢于画面浏览器做不到。
                           </p>
                         </>
                       )}

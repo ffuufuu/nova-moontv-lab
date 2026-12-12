@@ -10,6 +10,8 @@ export interface AudioEnhanceOptions {
   voice: boolean;
   /** 音量增益，单位 dB，0 表示不增益 */
   gainDb: number;
+  /** 音频延后毫秒数，0 ~ 2000。音频比画面快时用得上 */
+  delayMs?: number;
 }
 
 export interface AudioEnhancer {
@@ -20,7 +22,7 @@ export interface AudioEnhancer {
   dispose: () => void;
 }
 
-const MAX_GAIN = 2.2; // 约 +6.8dB，再高容易破音
+const MAX_GAIN = 4.0; // 约 +12dB，后面挂了限幅器防破音
 
 const cache = new WeakMap<HTMLVideoElement, AudioEnhancer>();
 
@@ -33,7 +35,9 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
   let highpass: BiquadFilterNode | null = null;
   let presence: BiquadFilterNode | null = null;
   let compressor: DynamicsCompressorNode | null = null;
+  let delayNode: DelayNode | null = null;
   let gainNode: GainNode | null = null;
+  let limiter: DynamicsCompressorNode | null = null;
 
   const ensureGraph = (): boolean => {
     if (ctx) return true;
@@ -64,14 +68,27 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       compressor.attack.value = 0.004;
       compressor.release.value = 0.25;
 
+      delayNode = ctx.createDelay(2.5);
+      delayNode.delayTime.value = 0;
+
       gainNode = ctx.createGain();
       gainNode.gain.value = 1;
 
+      // 末尾限幅：增益拉到 +12dB 时兜住爆音
+      limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.12;
+
       source.connect(highpass);
       highpass.connect(presence);
-      presence.connect(compressor);
+      presence.connect(delayNode);
+      delayNode.connect(compressor);
       compressor.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(limiter);
+      limiter.connect(ctx.destination);
 
       // iOS 上被系统打断后要能自己恢复
       ctx.addEventListener?.('statechange', () => {
@@ -88,9 +105,10 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
   };
 
   const enhancer: AudioEnhancer = {
-    apply: async ({ voice, gainDb }) => {
+    apply: async ({ voice, gainDb, delayMs = 0 }) => {
       if (!ensureGraph() || !ctx) return false;
-      if (!highpass || !presence || !compressor || !gainNode) return false;
+      if (!highpass || !presence || !compressor || !gainNode || !delayNode)
+        return false;
 
       if (ctx.state === 'suspended') {
         try {
@@ -105,6 +123,8 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
         Math.max(0.5, Math.pow(10, gainDb / 20))
       );
       gainNode.gain.value = gainValue;
+      delayNode.delayTime.value =
+        Math.min(2000, Math.max(0, delayMs)) / 1000;
 
       if (voice) {
         highpass.frequency.value = 90;
@@ -127,7 +147,9 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
         highpass?.disconnect();
         presence?.disconnect();
         compressor?.disconnect();
+        delayNode?.disconnect();
         gainNode?.disconnect();
+        limiter?.disconnect();
         void ctx?.close();
       } catch {
         /* ignore */
@@ -137,7 +159,9 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       highpass = null;
       presence = null;
       compressor = null;
+      delayNode = null;
       gainNode = null;
+      limiter = null;
     },
   };
 
