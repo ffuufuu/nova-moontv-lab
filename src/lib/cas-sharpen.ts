@@ -15,6 +15,8 @@ export interface QualityPreset {
   deblock: number;
   /** 结构对比强度，0 ~ 1 */
   clarity: number;
+  /** 降噪强度，0 ~ 1。压颗粒和彩噪，在锐化之前做 */
+  denoise: number;
 }
 
 export interface StylePreset {
@@ -68,6 +70,7 @@ uniform vec2 uTexel;
 uniform float uStrength;
 uniform float uClarity;
 uniform float uDeblock;
+uniform float uDenoise;
 uniform float uContrast;
 uniform float uSaturation;
 uniform float uWarm;
@@ -83,6 +86,26 @@ vec3 tap(float dx, float dy) {
 
 float lumaOf(vec3 c) {
   return dot(c, LUMA);
+}
+
+// 降噪：同样是双边，但核更宽，专压颗粒噪点和彩噪
+vec3 denoisePass(vec3 center) {
+  if (uDenoise <= 0.001) return center;
+
+  vec3 sum = center;
+  float wsum = 1.0;
+  vec3 neighbors[8] = vec3[8](
+    tap(-1.0, -1.0), tap(0.0, -1.0), tap(1.0, -1.0), tap(-1.0, 0.0),
+    tap(1.0, 0.0), tap(-1.0, 1.0), tap(0.0, 1.0), tap(1.0, 1.0)
+  );
+
+  for (int i = 0; i < 8; i++) {
+    float d = distance(neighbors[i], center);
+    float w = exp(-d * d * 200.0);
+    sum += neighbors[i] * w;
+    wsum += w;
+  }
+  return mix(center, sum / wsum, uDenoise);
 }
 
 // 双边平滑：只平均颜色相近的邻居，块的边界被抹掉，真实边缘保留
@@ -119,7 +142,7 @@ vec3 toneCurve(vec3 c) {
 }
 
 void main() {
-  vec3 c = deblockPass(texture(uTex, vUV).rgb);
+  vec3 c = denoisePass(deblockPass(texture(uTex, vUV).rgb));
 
   // 只在亮度上锐化，色度完全不动，避免边缘出彩色光晕
   float lc = lumaOf(c);
@@ -226,6 +249,7 @@ export function createCASRenderer(
   const uStrength = gl.getUniformLocation(program, 'uStrength');
   const uClarity = gl.getUniformLocation(program, 'uClarity');
   const uDeblock = gl.getUniformLocation(program, 'uDeblock');
+  const uDenoise = gl.getUniformLocation(program, 'uDenoise');
   const uContrast = gl.getUniformLocation(program, 'uContrast');
   const uSaturation = gl.getUniformLocation(program, 'uSaturation');
   const uWarm = gl.getUniformLocation(program, 'uWarm');
@@ -236,6 +260,7 @@ export function createCASRenderer(
   gl.uniform1f(uStrength, quality.strength);
   gl.uniform1f(uClarity, quality.clarity);
   gl.uniform1f(uDeblock, quality.deblock);
+  gl.uniform1f(uDenoise, quality.denoise);
   gl.uniform1f(uContrast, style.contrast);
   gl.uniform1f(uSaturation, style.saturation);
   gl.uniform1f(uWarm, style.warm);
@@ -356,6 +381,7 @@ export function createCASRenderer(
       gl.uniform1f(uStrength, preset.strength);
       gl.uniform1f(uClarity, preset.clarity);
       gl.uniform1f(uDeblock, preset.deblock);
+      gl.uniform1f(uDenoise, preset.denoise);
     },
     setStyle: (preset: StylePreset) => {
       style = preset;
