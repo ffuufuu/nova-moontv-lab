@@ -622,13 +622,26 @@ function PlayPageClient() {
     std: '标准',
     high: '强',
   };
+  type PictureStyle = 'original' | 'clear' | 'cinema' | 'vivid' | 'soft' | 'hdr';
   const STYLE_PRESETS: Record<
-    'original' | 'clear' | 'cinema',
-    { contrast: number; saturation: number; warm: number }
+    PictureStyle,
+    {
+      contrast: number;
+      saturation: number;
+      warm: number;
+      lift: number;
+      highlight: number;
+    }
   > = {
-    original: { contrast: 1, saturation: 1, warm: 0 },
-    clear: { contrast: 1.1, saturation: 1.18, warm: 0.06 },
-    cinema: { contrast: 1.14, saturation: 1.02, warm: 0.35 },
+    original: { contrast: 1, saturation: 1, warm: 0, lift: 0, highlight: 0 },
+    clear: { contrast: 1.1, saturation: 1.18, warm: 0.06, lift: 0, highlight: 0 },
+    cinema: { contrast: 1.14, saturation: 1.02, warm: 0.35, lift: 0, highlight: 0 },
+    // 鲜艳：动画、综艺这类本来就干净的源
+    vivid: { contrast: 1.18, saturation: 1.35, warm: 0.08, lift: 0, highlight: 0.05 },
+    // 柔和：压掉硬边和过冲，低码率真人片看着干净
+    soft: { contrast: 0.95, saturation: 1.05, warm: 0.1, lift: 0.06, highlight: 0.1 },
+    // HDR 感：提暗部 + 压高光，把死黑和死白都拉回来
+    hdr: { contrast: 1.08, saturation: 1.12, warm: 0.02, lift: 0.45, highlight: 0.55 },
   };
   const [qualityLevel, setQualityLevel] = useState<QualityLevel>(() => {
     if (typeof window !== 'undefined') {
@@ -646,10 +659,19 @@ function PlayPageClient() {
   const [chainStat, setChainStat] = useState('');
 
   // 画质面板：风格 / 锐化 / 去块
-  const [pictureStyle, setPictureStyle] = useState<'original' | 'clear' | 'cinema'>(() => {
+  const [pictureStyle, setPictureStyle] = useState<PictureStyle>(() => {
     if (typeof window !== 'undefined') {
       const v = localStorage.getItem('picture_style');
-      if (v === 'clear' || v === 'cinema' || v === 'original') return v;
+      if (
+        v === 'clear' ||
+        v === 'cinema' ||
+        v === 'original' ||
+        v === 'vivid' ||
+        v === 'soft' ||
+        v === 'hdr'
+      ) {
+        return v;
+      }
     }
     return 'original';
   });
@@ -2632,12 +2654,15 @@ function PlayPageClient() {
     useRef<NetdiskHlsPlaybackMode | null>(null);
   const activeNativeHlsAdBlockRef = useRef<boolean | null>(null);
   // 画质风格：纯 CSS filter，GPU 合成，基本零开销
-  const PICTURE_FILTERS: Record<'original' | 'clear' | 'cinema', string> = {
+  const PICTURE_FILTERS: Record<PictureStyle, string> = {
     original: 'none',
     clear: 'contrast(1.08) saturate(1.08) brightness(1.01)',
     cinema: 'contrast(1.12) saturate(1.04) brightness(0.97)',
+    vivid: 'contrast(1.16) saturate(1.3) brightness(1.02)',
+    soft: 'contrast(0.96) saturate(1.05) brightness(1.03)',
+    hdr: 'contrast(1.05) saturate(1.15) brightness(1.06)',
   };
-  const applyPictureStyle = (style?: 'original' | 'clear' | 'cinema') => {
+  const applyPictureStyle = (style?: PictureStyle) => {
     const target = style || pictureStyleRef.current;
     const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
 
@@ -5297,7 +5322,7 @@ function PlayPageClient() {
       const controller = createCASRenderer({
         video,
         canvas: outputCanvas,
-        quality: QUALITY_PRESETS[qualityLevelRef.current],
+        quality: effectiveQuality(qualityLevelRef.current),
         style: STYLE_PRESETS[pictureStyleRef.current],
         onPerfDrop: () => {
           void (async () => {
@@ -5321,7 +5346,7 @@ function PlayPageClient() {
               setQualityLevel(next);
               qualityLevelRef.current = next;
               localStorage.setItem('quality_level', next);
-              sharpenRef.current?.controller?.setQuality?.(QUALITY_PRESETS[next]);
+              sharpenRef.current?.controller?.setQuality?.(effectiveQuality(next));
             }
           })();
         },
@@ -5385,6 +5410,18 @@ function PlayPageClient() {
     }
   };
 
+  // HDR 感会提暗部，等于同时放大噪点和压缩块。选中它时自动把锐化/结构收一点、去块加一点，
+  // 免得用户自己拉满反而更脏
+  const effectiveQuality = (level: QualityLevel) => {
+    const base = QUALITY_PRESETS[level];
+    if (pictureStyleRef.current !== 'hdr') return base;
+    return {
+      strength: base.strength * 0.82,
+      clarity: base.clarity * 0.7,
+      deblock: Math.min(0.9, base.deblock + 0.18),
+    };
+  };
+
   // 是否需要处理链：档位不是关，或者选了非「原色」风格
   const needPictureChain = () =>
     qualityLevelRef.current !== 'off' || pictureStyleRef.current !== 'original';
@@ -5399,7 +5436,7 @@ function PlayPageClient() {
 
     if (sharpenRef.current) {
       sharpenRef.current.controller?.setQuality?.(
-        QUALITY_PRESETS[qualityLevelRef.current]
+        effectiveQuality(qualityLevelRef.current)
       );
       sharpenRef.current.controller?.setStyle?.(
         STYLE_PRESETS[pictureStyleRef.current]
@@ -5472,7 +5509,7 @@ function PlayPageClient() {
     setPicturePanelOpen(true);
   };
 
-  const changePictureStyle = (style: 'original' | 'clear' | 'cinema') => {
+  const changePictureStyle = (style: PictureStyle) => {
     setPictureStyle(style);
     pictureStyleRef.current = style;
     localStorage.setItem('picture_style', style);
@@ -11553,6 +11590,9 @@ function PlayPageClient() {
                           { key: 'original' as const, label: '原色' },
                           { key: 'clear' as const, label: '清晰' },
                           { key: 'cinema' as const, label: '影院' },
+                          { key: 'vivid' as const, label: '鲜艳' },
+                          { key: 'soft' as const, label: '柔和' },
+                          { key: 'hdr' as const, label: 'HDR感' },
                         ]).map((option) => {
                           const active = pictureStyle === option.key;
                           return (

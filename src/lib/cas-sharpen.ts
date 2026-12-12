@@ -24,6 +24,10 @@ export interface StylePreset {
   saturation: number;
   /** 色温，0 ~ 1，正数偏暖 */
   warm: number;
+  /** 提暗部，0 ~ 1。>0 时低亮度会被拉起来，用于死黑片源 */
+  lift: number;
+  /** 压高光，0 ~ 1。>0 时高光走软肩，避免雪面/夜景灯一片死白 */
+  highlight: number;
 }
 
 export interface CASRendererOptions {
@@ -67,6 +71,8 @@ uniform float uDeblock;
 uniform float uContrast;
 uniform float uSaturation;
 uniform float uWarm;
+uniform float uLift;
+uniform float uHighlight;
 out vec4 outColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -99,6 +105,19 @@ vec3 deblockPass(vec3 center) {
   return mix(center, sum / wsum, uDeblock);
 }
 
+// 影调曲线：先提暗部（gamma 式抬升，端点不动），再给高光加软肩
+vec3 toneCurve(vec3 c) {
+  if (uLift > 0.001) {
+    c = pow(max(c, 0.0), vec3(1.0 - uLift * 0.38));
+  }
+  if (uHighlight > 0.001) {
+    float l = lumaOf(c);
+    float shoulder = smoothstep(0.62, 1.0, l) * uHighlight * 0.4;
+    c *= (1.0 - shoulder);
+  }
+  return clamp(c, 0.0, 1.0);
+}
+
 void main() {
   vec3 c = deblockPass(texture(uTex, vUV).rgb);
 
@@ -123,6 +142,9 @@ void main() {
   delta = clamp(delta, -0.10, 0.10);
 
   vec3 rgb = c + delta;
+
+  // 影调（提暗部 / 压高光），先于调色，避免调色把曲线压回去
+  rgb = toneCurve(rgb);
 
   // 风格调色
   rgb = (rgb - 0.5) * uContrast + 0.5;
@@ -207,6 +229,8 @@ export function createCASRenderer(
   const uContrast = gl.getUniformLocation(program, 'uContrast');
   const uSaturation = gl.getUniformLocation(program, 'uSaturation');
   const uWarm = gl.getUniformLocation(program, 'uWarm');
+  const uLift = gl.getUniformLocation(program, 'uLift');
+  const uHighlight = gl.getUniformLocation(program, 'uHighlight');
 
   gl.uniform1i(uTex, 0);
   gl.uniform1f(uStrength, quality.strength);
@@ -215,6 +239,8 @@ export function createCASRenderer(
   gl.uniform1f(uContrast, style.contrast);
   gl.uniform1f(uSaturation, style.saturation);
   gl.uniform1f(uWarm, style.warm);
+  gl.uniform1f(uLift, style.lift);
+  gl.uniform1f(uHighlight, style.highlight);
 
   const texture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
@@ -337,6 +363,8 @@ export function createCASRenderer(
       gl.uniform1f(uContrast, preset.contrast);
       gl.uniform1f(uSaturation, preset.saturation);
       gl.uniform1f(uWarm, preset.warm);
+      gl.uniform1f(uLift, preset.lift);
+      gl.uniform1f(uHighlight, preset.highlight);
     },
     getAverageCost: () => avgCost,
   };
