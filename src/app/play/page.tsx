@@ -8780,7 +8780,6 @@ function PlayPageClient() {
             {
               name: '深度去块',
               html: '深度去块',
-              tooltip: '先压掉低码率的压缩块，再锐化才干净',
               switch: deblockEnabledRef.current,
               onSwitch: async function (item: any) {
                 const newVal = !item.switch;
@@ -8816,7 +8815,6 @@ function PlayPageClient() {
             {
               name: '实时画质指标',
               html: '实时画质指标',
-              tooltip: '显示分辨率 / 实测码率 / 帧率 / 掉帧',
               switch: showLiveStatRef.current,
               onSwitch: function (item: any) {
                 const newVal = !item.switch;
@@ -8828,11 +8826,10 @@ function PlayPageClient() {
             {
               name: '源画质雷达',
               html: '源画质雷达',
-              tooltip: '测出每个源这一集的真实码率',
               icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#ffffff" stroke-width="2"/><path d="M12 12l4-3" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="#ffffff"/></svg>',
               onClick: function () {
                 void openQualityPanel();
-                return '正在探测各源…';
+                return '';
               },
             },
             {
@@ -12790,11 +12787,11 @@ function PlayPageClient() {
       {/* 源画质雷达 */}
       {qualityPanelOpen && (
         <div
-          className='fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-black/60 px-3 pb-4 sm:pb-0'
+          className='fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-black/60 px-3 pb-20 sm:pb-0'
           onClick={() => setQualityPanelOpen(false)}
         >
           <div
-            className='w-full max-w-lg max-h-[80vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden'
+            className='w-full max-w-lg max-h-[68vh] sm:max-h-[80vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden'
             onClick={(event) => event.stopPropagation()}
           >
             <div className='flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-zinc-700'>
@@ -12831,6 +12828,7 @@ function PlayPageClient() {
                       id: item.id,
                       bandwidth: best?.bandwidth || 0,
                       height: best?.height || 0,
+                      measured: !!best?.measured,
                       probed: !!quality?.ok,
                       probeable: isProbeableUrl(episodeUrl),
                       isCurrent:
@@ -12872,6 +12870,7 @@ function PlayPageClient() {
                           </span>
                         )}
                         {row.probed &&
+                          row.measured &&
                           isOverstatedResolution(row.height, row.bandwidth) && (
                             <span className='shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-white'>
                               虚标
@@ -12885,13 +12884,18 @@ function PlayPageClient() {
                     <div className='shrink-0 text-right'>
                       <div className='text-sm font-mono tabular-nums text-gray-900 dark:text-gray-100'>
                         {row.probed
-                          ? formatBandwidth(row.bandwidth)
+                          ? row.measured
+                            ? formatBandwidth(row.bandwidth)
+                            : `标称 ${formatBandwidth(row.bandwidth)}`
                           : row.probeable
                             ? '未测'
                             : '非直链'}
                       </div>
                       <div className='text-[11px] text-gray-400 mt-0.5'>
                         {row.probed && row.height ? `${row.height}p` : ' '}
+                        {row.measured && (
+                          <span className='ml-1 text-emerald-500'>实测</span>
+                        )}
                       </div>
                     </div>
                   </button>

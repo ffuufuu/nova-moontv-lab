@@ -19,6 +19,8 @@ export interface SourceQualityResult {
     width: number;
     height: number;
     codecs: string;
+    /** 是否按分片体积实测得出（采集站的 BANDWIDTH 常是假值） */
+    measured?: boolean;
   } | null;
   error?: string;
 }

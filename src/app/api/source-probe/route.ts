@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 const MAX_BYTES = 512 * 1024;
 const TIMEOUT_MS = 8000;
 const MAX_URLS = 20;
-const CONCURRENCY = 4;
+const CONCURRENCY = 6;
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36';
@@ -31,6 +31,8 @@ interface ProbeResult {
     width: number;
     height: number;
     codecs: string;
+    /** 按分片体积实测出来的码率，采集站的 BANDWIDTH 经常是假值 */
+    measured: boolean;
   } | null;
   error?: string;
 }
@@ -116,20 +118,128 @@ function parsePlaylist(text: string, baseUrl: string): ProbeResult['variants'] {
   return variants;
 }
 
-function pickBest(variants: Variant[]): ProbeResult['best'] {
+function pickTopVariant(variants: Variant[]): Variant | null {
   if (variants.length === 0) return null;
   const sorted = [...variants].sort((a, b) => {
     const av = a.averageBandwidth || a.bandwidth;
     const bv = b.averageBandwidth || b.bandwidth;
     return bv - av;
   });
-  const top = sorted[0];
-  return {
-    bandwidth: top.averageBandwidth || top.bandwidth,
-    width: top.width,
-    height: top.height,
-    codecs: top.codecs,
+  return sorted[0];
+}
+
+interface SegmentRef {
+  uri: string;
+  duration: number;
+}
+
+/** 解析媒体清单里的分片与时长 */
+function parseSegments(text: string, baseUrl: string): SegmentRef[] {
+  const lines = text.split(/\r?\n/);
+  const segments: SegmentRef[] = [];
+  let duration = 0;
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF:')) {
+      duration = parseFloat(line.slice('#EXTINF:'.length).split(',')[0]) || 0;
+      continue;
+    }
+    if (!line || line.startsWith('#')) continue;
+    if (duration > 0) {
+      let uri = line;
+      try {
+        uri = new URL(line, baseUrl).toString();
+      } catch {
+        uri = line;
+      }
+      segments.push({ uri, duration });
+      duration = 0;
+    }
+    if (segments.length >= 4) break;
+  }
+  return segments;
+}
+
+/** 取单个分片的字节数：先 HEAD，拿不到 Content-Length 再退 Range 请求 */
+async function getSegmentSize(uri: string): Promise<number> {
+  const signal = () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    return { controller, timer };
   };
+
+  const head = signal();
+  try {
+    const res = await fetch(uri, {
+      method: 'HEAD',
+      signal: head.controller.signal,
+      headers: { 'User-Agent': UA, Accept: '*/*' },
+    });
+    const length = Number(res.headers.get('content-length'));
+    if (res.ok && length > 0) return length;
+  } catch {
+    /* 落到 Range 方案 */
+  } finally {
+    clearTimeout(head.timer);
+  }
+
+  const ranged = signal();
+  try {
+    const res = await fetch(uri, {
+      signal: ranged.controller.signal,
+      headers: {
+        'User-Agent': UA,
+        Accept: '*/*',
+        Range: 'bytes=0-0',
+      },
+    });
+    const range = res.headers.get('content-range');
+    if (range) {
+      const total = Number(range.split('/')[1]);
+      if (Number.isFinite(total) && total > 0) return total;
+    }
+    const length = Number(res.headers.get('content-length'));
+    if (Number.isFinite(length) && length > 0) return length;
+  } catch {
+    /* 放弃 */
+  } finally {
+    clearTimeout(ranged.timer);
+  }
+
+  return 0;
+}
+
+/** 抓媒体清单前几个分片，用「字节数 / 时长」算出真实码率 */
+async function measureBitrate(mediaUrl: string): Promise<number> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const res = await fetch(mediaUrl, {
+      signal: controller.signal,
+      headers: { 'User-Agent': UA, Accept: '*/*' },
+    });
+    if (!res.ok) return 0;
+    const text = await readLimitedText(res);
+    clearTimeout(timer);
+
+    const segments = parseSegments(text, mediaUrl).slice(0, 3);
+    if (segments.length === 0) return 0;
+
+    const sizes = await Promise.all(segments.map((seg) => getSegmentSize(seg.uri)));
+    let totalBytes = 0;
+    let totalDuration = 0;
+    segments.forEach((seg, index) => {
+      if (sizes[index] > 0) {
+        totalBytes += sizes[index];
+        totalDuration += seg.duration;
+      }
+    });
+    if (totalBytes <= 0 || totalDuration <= 0) return 0;
+    return Math.round((totalBytes * 8) / totalDuration);
+  } catch {
+    return 0;
+  }
 }
 
 async function readLimitedText(res: Response): Promise<string> {
@@ -212,18 +322,41 @@ async function probeOne(rawUrl: string): Promise<ProbeResult> {
 
     const variants = parsePlaylist(text, parsed.toString());
     if (variants.length > 0) {
+      const top = pickTopVariant(variants);
+      // 采集站的 BANDWIDTH 经常写死成同一个假值（常见 8388608），
+      // 所以再抓几个分片按字节数算一遍实测码率，实测优先
+      let measured = 0;
+      if (top?.uri) {
+        measured = await measureBitrate(top.uri);
+      }
       return {
         ...base,
         ok: true,
         kind: 'master',
         variants,
-        best: pickBest(variants),
+        best: top
+          ? {
+              bandwidth: measured > 0 ? measured : top.averageBandwidth || top.bandwidth,
+              width: top.width,
+              height: top.height,
+              codecs: top.codecs,
+              measured: measured > 0,
+            }
+          : null,
       };
     }
 
-    // 单码率媒体清单：只有分辨率信息，没有码率
+    // 单码率媒体清单：清单本身没有码率，直接数分片
     if (text.includes('#EXTINF')) {
-      return { ...base, ok: true, kind: 'media' };
+      const measured = await measureBitrate(parsed.toString());
+      return {
+        ...base,
+        ok: true,
+        kind: 'media',
+        best: measured > 0
+          ? { bandwidth: measured, width: 0, height: 0, codecs: '', measured: true }
+          : null,
+      };
     }
 
     return { ...base, ok: true, kind: 'unknown' };
