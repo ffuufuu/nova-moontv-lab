@@ -1,20 +1,39 @@
-// 轻量锐化渲染器（WebGL2）
+// 画质处理链（WebGL2，单 pass）
 //
-// 目的：替代 WebGPU 版 Anime4K 在移动端的定位。
-// - 只用一次 fragment pass，不做分辨率放大，输出尺寸 = 视频原生尺寸
-// - 换来的只是「边缘更实」的观感，不会让糊片变清晰（信息本来就没了）
-// - 代价远小于超分：1080p 在手机 GPU 上是毫秒级
+// 一条链里按顺序做完四件事：
+//   1. 去块：双边平滑，压低低码率的 8×8 压缩块
+//   2. 亮度锐化：只对 luma 做 unsharp，色度不动 → 不出彩边
+//   3. 双尺度局部对比：3×3 抓边缘 + 宽半径抓结构
+//   4. 风格调色：对比度 / 饱和度 / 色温，替代原来的 CSS filter
+//
+// 仍然不做分辨率放大：信息丢了的片子不会变清晰，这里只做「看起来更实」。
+
+export interface QualityPreset {
+  /** 亮度锐化强度，0 ~ 1 */
+  strength: number;
+  /** 去块混合，0 ~ 1 */
+  deblock: number;
+  /** 结构对比强度，0 ~ 1 */
+  clarity: number;
+}
+
+export interface StylePreset {
+  /** 对比度，1 为原样 */
+  contrast: number;
+  /** 饱和度，1 为原样 */
+  saturation: number;
+  /** 色温，0 ~ 1，正数偏暖 */
+  warm: number;
+}
 
 export interface CASRendererOptions {
   video: HTMLVideoElement;
   canvas: HTMLCanvasElement;
-  /** 锐化强度，0 ~ 1。0.35 左右是自然档 */
-  strength?: number;
-  /** 去块强度，0 ~ 1。0 表示关闭；0.35 左右能明显压掉低码率块效应 */
-  deblock?: number;
+  quality: QualityPreset;
+  style: StylePreset;
   /** 单帧处理耗时预算（毫秒），持续超出则触发 onPerfDrop */
   budgetMs?: number;
-  /** 性能不足时的回调，调用方应据此自动关闭 */
+  /** 性能不足时的回调，调用方应据此自动降档 */
   onPerfDrop?: () => void;
   /** 渲染失败（多为跨域读帧受限）时的回调 */
   onError?: (err: unknown) => void;
@@ -22,8 +41,8 @@ export interface CASRendererOptions {
 
 export interface CASRendererController {
   stop: () => void;
-  setStrength: (value: number) => void;
-  setDeblock: (value: number) => void;
+  setQuality: (preset: QualityPreset) => void;
+  setStyle: (preset: StylePreset) => void;
   getAverageCost: () => number;
 }
 
@@ -36,8 +55,6 @@ void main() {
   gl_Position = vec4(aPos, 0.0, 1.0);
 }`;
 
-// 对比度自适应锐化：平坦区域几乎不动，细节区域才加压，末尾夹回邻域范围防止白边
-// uDeblock > 0 时先做一遍双边平滑，把 8×8 压缩块的边界抹掉（只平滑颜色相近的像素，边缘保留）
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
@@ -45,25 +62,34 @@ in vec2 vUV;
 uniform sampler2D uTex;
 uniform vec2 uTexel;
 uniform float uStrength;
+uniform float uClarity;
 uniform float uDeblock;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uWarm;
 out vec4 outColor;
 
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+vec3 tap(float dx, float dy) {
+  return texture(uTex, vUV + vec2(dx, dy) * uTexel).rgb;
+}
+
+float lumaOf(vec3 c) {
+  return dot(c, LUMA);
+}
+
+// 双边平滑：只平均颜色相近的邻居，块的边界被抹掉，真实边缘保留
 vec3 deblockPass(vec3 center) {
   if (uDeblock <= 0.001) return center;
 
-  vec2 t = uTexel;
-  vec3 s0 = texture(uTex, vUV + vec2(-t.x, -t.y)).rgb;
-  vec3 s1 = texture(uTex, vUV + vec2(0.0, -t.y)).rgb;
-  vec3 s2 = texture(uTex, vUV + vec2(t.x, -t.y)).rgb;
-  vec3 s3 = texture(uTex, vUV + vec2(-t.x, 0.0)).rgb;
-  vec3 s4 = texture(uTex, vUV + vec2(t.x, 0.0)).rgb;
-  vec3 s5 = texture(uTex, vUV + vec2(-t.x, t.y)).rgb;
-  vec3 s6 = texture(uTex, vUV + vec2(0.0, t.y)).rgb;
-  vec3 s7 = texture(uTex, vUV + vec2(t.x, t.y)).rgb;
-
   vec3 sum = center;
   float wsum = 1.0;
-  vec3 neighbors[8] = vec3[8](s0, s1, s2, s3, s4, s5, s6, s7);
+  vec3 neighbors[8] = vec3[8](
+    tap(-1.0, -1.0), tap(0.0, -1.0), tap(1.0, -1.0), tap(-1.0, 0.0),
+    tap(1.0, 0.0), tap(-1.0, 1.0), tap(0.0, 1.0), tap(1.0, 1.0)
+  );
+
   for (int i = 0; i < 8; i++) {
     float d = distance(neighbors[i], center);
     float w = exp(-d * d * 60.0);
@@ -74,30 +100,46 @@ vec3 deblockPass(vec3 center) {
 }
 
 void main() {
-  vec3 raw = texture(uTex, vUV).rgb;
-  vec3 c = deblockPass(raw);
+  vec3 c = deblockPass(texture(uTex, vUV).rgb);
 
-  vec3 n = texture(uTex, vUV + vec2(0.0, -uTexel.y)).rgb;
-  vec3 s = texture(uTex, vUV + vec2(0.0, uTexel.y)).rgb;
-  vec3 w = texture(uTex, vUV + vec2(-uTexel.x, 0.0)).rgb;
-  vec3 e = texture(uTex, vUV + vec2(uTexel.x, 0.0)).rgb;
+  // 只在亮度上锐化，色度完全不动，避免边缘出彩色光晕
+  float lc = lumaOf(c);
+  float b3 = (lc * 4.0
+    + lumaOf(tap(0.0, -1.0)) + lumaOf(tap(0.0, 1.0))
+    + lumaOf(tap(-1.0, 0.0)) + lumaOf(tap(1.0, 0.0))) / 8.0;
 
-  vec3 blur = (n + s + w + e) * 0.25;
-  vec3 mn = min(min(n, s), min(w, e));
-  vec3 mx = max(max(n, s), max(w, e));
+  float bWide = (
+    lumaOf(tap(-2.0, -2.0)) + lumaOf(tap(2.0, -2.0)) +
+    lumaOf(tap(-2.0, 2.0)) + lumaOf(tap(2.0, 2.0)) +
+    2.0 * (lumaOf(tap(-2.0, 0.0)) + lumaOf(tap(2.0, 0.0)) +
+           lumaOf(tap(0.0, -2.0)) + lumaOf(tap(0.0, 2.0))) +
+    4.0 * lc) / 16.0;
 
-  // amp 接近 1 表示这里是有细节的中等亮度区域，接近 0 表示平坦或过曝/死黑
-  vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+  float detail = lc - b3;        // 高频：边缘
+  float structure = b3 - bWide;  // 中频：结构
 
-  vec3 sharpened = c + (c - blur) * (uStrength * amp * 2.0);
+  float delta = uStrength * detail + uClarity * structure;
+  // 限幅，压住过冲造成的白边黑边
+  delta = clamp(delta, -0.10, 0.10);
 
-  // 夹回局部极值附近，避免振铃与白边
-  sharpened = clamp(sharpened, min(mn, c) - 0.02, max(mx, c) + 0.02);
+  vec3 rgb = c + delta;
 
-  outColor = vec4(clamp(sharpened, 0.0, 1.0), 1.0);
+  // 风格调色
+  rgb = (rgb - 0.5) * uContrast + 0.5;
+  float l2 = lumaOf(rgb);
+  rgb = mix(vec3(l2), rgb, uSaturation);
+  rgb.r += uWarm * 0.035;
+  rgb.g += uWarm * 0.008;
+  rgb.b -= uWarm * 0.030;
+
+  outColor = vec4(clamp(rgb, 0.0, 1.0), 1.0);
 }`;
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
+function compile(
+  gl: WebGL2RenderingContext,
+  type: number,
+  source: string
+): WebGLShader {
   const shader = gl.createShader(type);
   if (!shader) throw new Error('创建着色器失败');
   gl.shaderSource(shader, source);
@@ -110,11 +152,14 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
   return shader;
 }
 
-export function createCASRenderer(options: CASRendererOptions): CASRendererController {
+export function createCASRenderer(
+  options: CASRendererOptions
+): CASRendererController {
   const { video, canvas } = options;
   const budgetMs = options.budgetMs ?? 13;
-  let strength = options.strength ?? 0.35;
-  let deblock = options.deblock ?? 0;
+
+  let quality = options.quality;
+  let style = options.style;
 
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -157,10 +202,19 @@ export function createCASRenderer(options: CASRendererOptions): CASRendererContr
   const uTex = gl.getUniformLocation(program, 'uTex');
   const uTexel = gl.getUniformLocation(program, 'uTexel');
   const uStrength = gl.getUniformLocation(program, 'uStrength');
+  const uClarity = gl.getUniformLocation(program, 'uClarity');
   const uDeblock = gl.getUniformLocation(program, 'uDeblock');
+  const uContrast = gl.getUniformLocation(program, 'uContrast');
+  const uSaturation = gl.getUniformLocation(program, 'uSaturation');
+  const uWarm = gl.getUniformLocation(program, 'uWarm');
+
   gl.uniform1i(uTex, 0);
-  gl.uniform1f(uStrength, strength);
-  gl.uniform1f(uDeblock, deblock);
+  gl.uniform1f(uStrength, quality.strength);
+  gl.uniform1f(uClarity, quality.clarity);
+  gl.uniform1f(uDeblock, quality.deblock);
+  gl.uniform1f(uContrast, style.contrast);
+  gl.uniform1f(uSaturation, style.saturation);
+  gl.uniform1f(uWarm, style.warm);
 
   const texture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
@@ -270,15 +324,19 @@ export function createCASRenderer(options: CASRendererOptions): CASRendererContr
         /* 忽略释放异常 */
       }
     },
-    setStrength: (value: number) => {
-      strength = value;
+    setQuality: (preset: QualityPreset) => {
+      quality = preset;
       gl.useProgram(program);
-      gl.uniform1f(uStrength, strength);
+      gl.uniform1f(uStrength, preset.strength);
+      gl.uniform1f(uClarity, preset.clarity);
+      gl.uniform1f(uDeblock, preset.deblock);
     },
-    setDeblock: (value: number) => {
-      deblock = value;
+    setStyle: (preset: StylePreset) => {
+      style = preset;
       gl.useProgram(program);
-      gl.uniform1f(uDeblock, deblock);
+      gl.uniform1f(uContrast, preset.contrast);
+      gl.uniform1f(uSaturation, preset.saturation);
+      gl.uniform1f(uWarm, preset.warm);
     },
     getAverageCost: () => avgCost,
   };

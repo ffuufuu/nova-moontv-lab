@@ -607,27 +607,43 @@ function PlayPageClient() {
   const anime4kModeRef = useRef(anime4kMode);
   const anime4kScaleRef = useRef(anime4kScale);
 
-  // 画质锐化（WebGL2，轻量）状态
-  // 默认关闭：每次打开页面都是关的，只有本次会话里手动开了才会在换集后自动重挂
-  const [sharpenEnabled, setSharpenEnabled] = useState<boolean>(false);
+  // 画质处理链（WebGL2 单 pass：去块 → 亮度锐化 → 结构对比 → 风格调色）
+  // 档位是一整套参数，用户只选强度，不自己配组合
+  type QualityLevel = 'off' | 'low' | 'std' | 'high';
+  const QUALITY_PRESETS: Record<QualityLevel, { strength: number; deblock: number; clarity: number }> = {
+    off: { strength: 0, deblock: 0, clarity: 0 },
+    low: { strength: 0.16, deblock: 0.18, clarity: 0.1 },
+    std: { strength: 0.3, deblock: 0.38, clarity: 0.22 },
+    high: { strength: 0.46, deblock: 0.55, clarity: 0.36 },
+  };
+  const QUALITY_LABELS: Record<QualityLevel, string> = {
+    off: '关',
+    low: '轻',
+    std: '标准',
+    high: '强',
+  };
+  const STYLE_PRESETS: Record<
+    'original' | 'clear' | 'cinema',
+    { contrast: number; saturation: number; warm: number }
+  > = {
+    original: { contrast: 1, saturation: 1, warm: 0 },
+    clear: { contrast: 1.1, saturation: 1.18, warm: 0.06 },
+    cinema: { contrast: 1.14, saturation: 1.02, warm: 0.35 },
+  };
+  const [qualityLevel, setQualityLevel] = useState<QualityLevel>(() => {
+    if (typeof window !== 'undefined') {
+      const v = localStorage.getItem('quality_level');
+      if (v === 'off' || v === 'low' || v === 'std' || v === 'high') return v;
+    }
+    return 'off';
+  });
+  const qualityLevelRef = useRef<QualityLevel>(qualityLevel);
+  // 本次会话开过处理链，换集/换源后自动重挂
   const sharpenSessionRef = useRef<boolean>(false);
-  const [deblockEnabled, setDeblockEnabled] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('enable_deblock') === 'true';
-    }
-    return false;
-  });
-  const [sharpenStrength, setSharpenStrength] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      const v = localStorage.getItem('sharpen_strength');
-      if (v !== null) return parseFloat(v);
-    }
-    return 0.35;
-  });
-  const sharpenRef = useRef<any>(null);
-  const sharpenEnabledRef = useRef(sharpenEnabled);
-  const sharpenStrengthRef = useRef(sharpenStrength);
-  const deblockEnabledRef = useRef(deblockEnabled);
+  // WebGL 不可用或跨域读帧失败时退回 CSS 调色
+  const pictureFallbackRef = useRef<boolean>(false);
+  const sharpenRef = useRef<{ controller?: any; canvas?: HTMLCanvasElement } | null>(null);
+  const [chainStat, setChainStat] = useState('');
 
   // 画质面板：风格 / 锐化 / 去块
   const [pictureStyle, setPictureStyle] = useState<'original' | 'clear' | 'cinema'>(() => {
@@ -661,10 +677,8 @@ function PlayPageClient() {
   }, [anime4kEnabled, anime4kMode, anime4kScale]);
 
   useEffect(() => {
-    sharpenEnabledRef.current = sharpenEnabled;
-    sharpenStrengthRef.current = sharpenStrength;
-    deblockEnabledRef.current = deblockEnabled;
-  }, [sharpenEnabled, sharpenStrength, deblockEnabled]);
+    qualityLevelRef.current = qualityLevel;
+  }, [qualityLevel]);
 
   useEffect(() => {
     pictureStyleRef.current = pictureStyle;
@@ -2625,14 +2639,21 @@ function PlayPageClient() {
   };
   const applyPictureStyle = (style?: 'original' | 'clear' | 'cinema') => {
     const target = style || pictureStyleRef.current;
-    const filter = PICTURE_FILTERS[target] || 'none';
     const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+
+    // 有渲染器时色彩交给 shader，视频和画布都保持原始颜色，避免二次调色
+    if (sharpenRef.current?.canvas) {
+      if (video) video.style.filter = 'none';
+      sharpenRef.current.canvas.style.filter = 'none';
+      sharpenRef.current.controller?.setStyle?.(STYLE_PRESETS[target]);
+      return;
+    }
+
+    // 没渲染器（关档 / WebGL 不可用 / 跨域受限）才用 CSS 兜底
+    const filter = PICTURE_FILTERS[target] || 'none';
     if (video) video.style.filter = filter;
-    [anime4kRef.current?.canvas, sharpenRef.current?.canvas].forEach(
-      (canvas: HTMLCanvasElement | undefined) => {
-        if (canvas) canvas.style.filter = filter;
-      }
-    );
+    anime4kRef.current?.canvas &&
+      (anime4kRef.current.canvas.style.filter = filter);
   };
 
   const syncAnime4KCanvasFlip = (flip?: string) => {
@@ -5167,11 +5188,9 @@ function PlayPageClient() {
   const toggleAnime4K = async (enabled: boolean) => {
     try {
       if (enabled) {
-        // 与锐化互斥，避免两套画布叠加
-        if (sharpenEnabledRef.current) {
+        // 与画质处理链互斥，避免两套画布叠加
+        if (sharpenRef.current) {
           await cleanupSharpen();
-          setSharpenEnabled(false);
-          localStorage.setItem('enable_sharpen', 'false');
         }
         await initAnime4K();
       } else {
@@ -5215,7 +5234,7 @@ function PlayPageClient() {
   };
 
   // ===== 画质锐化（WebGL2，单 pass，不放大分辨率）=====
-  const initSharpen = async () => {
+  const initPictureChain = async () => {
     if (!artPlayerRef.current?.video) return;
 
     let outputCanvas: HTMLCanvasElement | null = null;
@@ -5278,42 +5297,61 @@ function PlayPageClient() {
       const controller = createCASRenderer({
         video,
         canvas: outputCanvas,
-        strength: sharpenStrengthRef.current,
-        deblock: deblockEnabledRef.current ? 0.4 : 0,
+        quality: QUALITY_PRESETS[qualityLevelRef.current],
+        style: STYLE_PRESETS[pictureStyleRef.current],
         onPerfDrop: () => {
           void (async () => {
-            await cleanupSharpen();
-            setSharpenEnabled(false);
-            localStorage.setItem('enable_sharpen', 'false');
+            // 掉帧就自动降一档，降到关为止
+            const order: QualityLevel[] = ['high', 'std', 'low', 'off'];
+            const current = order.indexOf(qualityLevelRef.current);
+            const next = order[Math.min(current + 1, order.length - 1)];
             if (artPlayerRef.current) {
-              artPlayerRef.current.notice.show = '锐化已自动关闭（设备性能不足）';
+              artPlayerRef.current.notice.show =
+                next === 'off'
+                  ? '画质处理已关闭（设备性能不足）'
+                  : `画质已降到「${QUALITY_LABELS[next]}」（设备性能不足）`;
+            }
+            if (next === 'off') {
+              setQualityLevel('off');
+              qualityLevelRef.current = 'off';
+              localStorage.setItem('quality_level', 'off');
+              await cleanupSharpen();
+              applyPictureStyle();
+            } else {
+              setQualityLevel(next);
+              qualityLevelRef.current = next;
+              localStorage.setItem('quality_level', next);
+              sharpenRef.current?.controller?.setQuality?.(QUALITY_PRESETS[next]);
             }
           })();
         },
         onError: () => {
           void (async () => {
+            // 跨域读不到帧：退回 CSS 调色，至少风格还能用
+            pictureFallbackRef.current = true;
             await cleanupSharpen();
-            setSharpenEnabled(false);
-            localStorage.setItem('enable_sharpen', 'false');
+            applyPictureStyle();
             if (artPlayerRef.current) {
-              artPlayerRef.current.notice.show = '该片源不支持锐化（跨域限制）';
+              artPlayerRef.current.notice.show =
+                '该片源无法实时处理，已退回基础调色';
             }
           })();
         },
       });
 
       sharpenRef.current = { controller, canvas: outputCanvas };
+      pictureFallbackRef.current = false;
       syncAnime4KCanvasFlip();
       applyPictureStyle();
 
       if (artPlayerRef.current) {
-        artPlayerRef.current.notice.show = '画质锐化已开启';
+        artPlayerRef.current.notice.show = '画质处理已开启';
       }
     } catch (err) {
-      console.error('初始化锐化失败:', err);
+      console.error('初始化画质处理失败:', err);
+      pictureFallbackRef.current = true;
       if (artPlayerRef.current) {
-        artPlayerRef.current.notice.show =
-          '锐化启用失败：' + (err instanceof Error ? err.message : '未知错误');
+        artPlayerRef.current.notice.show = '画质处理不可用，已退回基础调色';
       }
       if (outputCanvas && outputCanvas.parentNode) {
         outputCanvas.parentNode.removeChild(outputCanvas);
@@ -5343,38 +5381,91 @@ function PlayPageClient() {
         artPlayerRef.current.video.style.zIndex = '';
       }
     } catch (err) {
-      console.warn('清理锐化时出错:', err);
+      console.warn('清理画质处理链时出错:', err);
     }
   };
 
-  const toggleSharpen = async (enabled: boolean) => {
-    try {
-      if (enabled) {
-        // 与超分互斥，避免两套画布叠加
-        if (anime4kEnabledRef.current) {
-          await cleanupAnime4K();
-          setAnime4kEnabled(false);
-          localStorage.setItem('enable_anime4k', 'false');
-        }
-        await initSharpen();
-      } else {
-        await cleanupSharpen();
-      }
-      setSharpenEnabled(enabled);
-      sharpenSessionRef.current = enabled;
-      localStorage.setItem('enable_sharpen', String(enabled));
-    } catch (err) {
-      console.error('切换锐化状态失败:', err);
+  // 是否需要处理链：档位不是关，或者选了非「原色」风格
+  const needPictureChain = () =>
+    qualityLevelRef.current !== 'off' || pictureStyleRef.current !== 'original';
+
+  // 把面板上的选择同步到渲染器：没有就建，有就只改 uniform
+  const syncPictureChain = async () => {
+    if (!needPictureChain()) {
+      await cleanupSharpen();
+      applyPictureStyle();
+      return;
     }
+
+    if (sharpenRef.current) {
+      sharpenRef.current.controller?.setQuality?.(
+        QUALITY_PRESETS[qualityLevelRef.current]
+      );
+      sharpenRef.current.controller?.setStyle?.(
+        STYLE_PRESETS[pictureStyleRef.current]
+      );
+      applyPictureStyle();
+      return;
+    }
+
+    if (pictureFallbackRef.current) {
+      applyPictureStyle();
+      return;
+    }
+
+    // 与超分互斥，避免两套画布叠加
+    if (anime4kEnabledRef.current) {
+      await cleanupAnime4K();
+      setAnime4kEnabled(false);
+      localStorage.setItem('enable_anime4k', 'false');
+    }
+    await initPictureChain();
   };
 
-  const toggleDeblock = async (enabled: boolean) => {
-    setDeblockEnabled(enabled);
-    localStorage.setItem('enable_deblock', String(enabled));
-    if (sharpenRef.current?.controller?.setDeblock) {
-      sharpenRef.current.controller.setDeblock(enabled ? 0.4 : 0);
-    }
+  const chooseQualityLevel = async (level: QualityLevel) => {
+    setQualityLevel(level);
+    qualityLevelRef.current = level;
+    localStorage.setItem('quality_level', level);
+    if (level !== 'off') sharpenSessionRef.current = true;
+    // 用户主动换档，允许再试一次（上次可能只是那一集跨域）
+    pictureFallbackRef.current = false;
+    await syncPictureChain();
   };
+
+  // 按住看原画：临时把处理画布藏起来，露出原始视频
+  const setCompareOriginal = (on: boolean) => {
+    const canvas = sharpenRef.current?.canvas;
+    const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+    if (canvas) canvas.style.visibility = on ? 'hidden' : 'visible';
+    if (video) video.style.opacity = on || !canvas ? '1' : '0';
+  };
+
+  // 面板里的真实状态：分辨率 · 档位 · 是否真的在处理 / 单帧耗时
+  useEffect(() => {
+    if (!picturePanelOpen) return;
+    const tick = () => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      const controller = sharpenRef.current?.controller;
+      const height = video?.videoHeight || 0;
+      const cost = controller?.getAverageCost?.() || 0;
+      const state = sharpenRef.current
+        ? cost > 0
+          ? `处理中 ${cost.toFixed(1)}ms`
+          : '处理中'
+        : pictureFallbackRef.current
+          ? 'CSS 兜底'
+          : needPictureChain()
+            ? '启动中'
+            : '未启用';
+      setChainStat(
+        `${height ? `${height}P` : '—'} · ${QUALITY_LABELS[qualityLevelRef.current]} · ${state}`
+      );
+    };
+    tick();
+    const timer = window.setInterval(tick, 800);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picturePanelOpen, qualityLevel, pictureStyle]);
 
   // 打开画面面板（风格/锐化/去块），全屏时挂到 fullscreen 元素内
   const openPicturePanel = () => {
@@ -5383,27 +5474,10 @@ function PlayPageClient() {
 
   const changePictureStyle = (style: 'original' | 'clear' | 'cinema') => {
     setPictureStyle(style);
+    pictureStyleRef.current = style;
     localStorage.setItem('picture_style', style);
-    applyPictureStyle(style);
-  };
-
-  const pickSharpenLevel = async (value: 'off' | number) => {
-    if (value === 'off') {
-      if (sharpenEnabledRef.current) await toggleSharpen(false);
-      return;
-    }
-    if (!sharpenEnabledRef.current) {
-      await toggleSharpen(true);
-    }
-    await changeSharpenStrength(value);
-  };
-
-  const changeSharpenStrength = async (strength: number) => {
-    setSharpenStrength(strength);
-    localStorage.setItem('sharpen_strength', strength.toString());
-    if (sharpenRef.current?.controller?.setStrength) {
-      sharpenRef.current.controller.setStrength(strength);
-    }
+    // 选了非原色就说明要调色，处理链得跟着起来
+    void syncPictureChain();
   };
 
   // 跳过片头片尾配置相关函数
@@ -9422,11 +9496,11 @@ function PlayPageClient() {
           setPlayerReady(true);
           console.log('[PlayPage] Player ready, triggering sync setup');
 
-          // 画质风格与锐化都要在新播放器上重挂（锐化只在本次会话开过时才恢复）
+          // 画质处理链要在新播放器上重挂（本会话开过才恢复）
           applyPictureStyle();
-          if (sharpenSessionRef.current) {
+          if (sharpenSessionRef.current || pictureStyleRef.current !== 'original') {
             window.setTimeout(() => {
-              void initSharpen();
+              void syncPictureChain();
             }, 300);
           }
 
@@ -11435,7 +11509,7 @@ function PlayPageClient() {
                   className='bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
                 ></div>
 
-                {/* 画面面板：全屏/非全屏都在播放器内浮层，不占版面 */}
+                {/* 画面面板：播放器内浮层，全屏时挂到 fullscreen 元素里 */}
                 {picturePanelOpen && (() => {
                   const host = fsHost || artRef.current?.parentElement || null;
                   const panel = (
@@ -11450,6 +11524,27 @@ function PlayPageClient() {
                         >
                           ✕
                         </button>
+                      </div>
+
+                      <div className='text-[11px] text-white/45 mb-1'>画质</div>
+                      <div className='grid grid-cols-4 gap-1 mb-2'>
+                        {(['off', 'low', 'std', 'high'] as QualityLevel[]).map((level) => {
+                          const active = qualityLevel === level;
+                          return (
+                            <button
+                              key={level}
+                              type='button'
+                              onClick={() => void chooseQualityLevel(level)}
+                              className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+                                active
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'bg-white/12 text-white/85 hover:bg-white/20'
+                              }`}
+                            >
+                              {QUALITY_LABELS[level]}
+                            </button>
+                          );
+                        })}
                       </div>
 
                       <div className='text-[11px] text-white/45 mb-1'>画面风格</div>
@@ -11477,52 +11572,20 @@ function PlayPageClient() {
                         })}
                       </div>
 
-                      <div className='text-[11px] text-white/45 mb-1'>锐化</div>
-                      <div className='grid grid-cols-4 gap-1 mb-2'>
-                        {([
-                          { key: 'off' as const, label: '关' },
-                          { key: 0.2, label: '轻' },
-                          { key: 0.35, label: '标准' },
-                          { key: 0.55, label: '强' },
-                        ]).map((option) => {
-                          const active =
-                            option.key === 'off'
-                              ? !sharpenEnabled
-                              : sharpenEnabled &&
-                                Math.abs(sharpenStrength - (option.key as number)) < 0.01;
-                          return (
-                            <button
-                              key={String(option.key)}
-                              type='button'
-                              onClick={() => void pickSharpenLevel(option.key)}
-                              className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
-                                active
-                                  ? 'bg-emerald-500 text-white'
-                                  : 'bg-white/12 text-white/85 hover:bg-white/20'
-                              }`}
-                            >
-                              {option.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className='flex items-center justify-between'>
-                        <span className='text-[11px] text-white/70'>深度去块</span>
+                      <div className='flex items-center justify-between gap-2 mt-2 pt-2 border-t border-white/10'>
                         <button
                           type='button'
-                          onClick={() => void toggleDeblock(!deblockEnabled)}
-                          className={`relative w-9 h-[18px] rounded-full transition-colors ${
-                            deblockEnabled ? 'bg-emerald-500' : 'bg-white/25'
-                          }`}
-                          aria-label='深度去块'
+                          onPointerDown={() => setCompareOriginal(true)}
+                          onPointerUp={() => setCompareOriginal(false)}
+                          onPointerLeave={() => setCompareOriginal(false)}
+                          onPointerCancel={() => setCompareOriginal(false)}
+                          className='rounded-md bg-white/12 px-2 py-1 text-[11px] text-white/85 hover:bg-white/20 active:bg-white/25 select-none touch-none'
                         >
-                          <span
-                            className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${
-                              deblockEnabled ? 'left-[20px]' : 'left-[2px]'
-                            }`}
-                          />
+                          按住看原画
                         </button>
+                        <span className='text-[10px] text-white/40 truncate'>
+                          {chainStat}
+                        </span>
                       </div>
                     </div>
                   );
