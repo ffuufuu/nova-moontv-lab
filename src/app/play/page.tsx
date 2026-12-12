@@ -660,6 +660,13 @@ function PlayPageClient() {
   // WebGL 不可用或跨域读帧失败时退回 CSS 调色
   const pictureFallbackRef = useRef<boolean>(false);
   const sharpenRef = useRef<{ controller?: any; canvas?: HTMLCanvasElement } | null>(null);
+  const [chainStat, setChainStat] = useState('');
+  // 面板页签：画面 / 声音
+  const [pictureTab, setPictureTab] = useState<'video' | 'audio'>('video');
+  // 面板层级：root 是列表，其余是二级选择页（仿播放器原生设置菜单）
+  const [panelPage, setPanelPage] = useState<
+    'root' | 'quality' | 'style' | 'aspect' | 'gain'
+  >('root');
   // 声音增强
   const [audioVoice, setAudioVoice] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -684,7 +691,6 @@ function PlayPageClient() {
   });
   const aspectModeRef = useRef<'contain' | 'cover' | 'fill'>(aspectMode);
   const audioEnhancerReadyRef = useRef(false);
-  const compareOriginalRef = useRef(false);
   const audioVoiceRef = useRef(audioVoice);
   const audioGainRef = useRef(audioGain);
 
@@ -706,6 +712,21 @@ function PlayPageClient() {
     return 'original';
   });
   const pictureStyleRef = useRef(pictureStyle);
+  const [picturePanelOpen, setPicturePanelOpen] = useState(false);
+  // 画质面板的挂载宿主：全屏时挂到 fullscreen 元素里，否则挂在播放器容器内
+  const [fsHost, setFsHost] = useState<Element | null>(null);
+  useEffect(() => {
+    const sync = () => {
+      setFsHost((document.fullscreenElement as Element | null) || null);
+    };
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
 
   useEffect(() => {
     anime4kEnabledRef.current = anime4kEnabled;
@@ -5533,6 +5554,39 @@ function PlayPageClient() {
     if (video) video.style.opacity = on || !canvas ? '1' : '0';
   };
 
+  // 面板里的真实状态：分辨率 · 档位 · 是否真的在处理 / 单帧耗时
+  useEffect(() => {
+    if (!picturePanelOpen) return;
+    const tick = () => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      const controller = sharpenRef.current?.controller;
+      const height = video?.videoHeight || 0;
+      const cost = controller?.getAverageCost?.() || 0;
+      const state = sharpenRef.current
+        ? cost > 0
+          ? `处理中 ${cost.toFixed(1)}ms`
+          : '处理中'
+        : pictureFallbackRef.current
+          ? 'CSS 兜底'
+          : needPictureChain()
+            ? '启动中'
+            : '未启用';
+      setChainStat(
+        `${height ? `${height}P` : '—'} · ${QUALITY_LABELS[qualityLevelRef.current]} · ${state}`
+      );
+    };
+    tick();
+    const timer = window.setInterval(tick, 800);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picturePanelOpen, qualityLevel, pictureStyle]);
+
+  // 打开画面面板，全屏时挂到 fullscreen 元素内
+  const openPicturePanel = () => {
+    setPanelPage('root');
+    setPicturePanelOpen(true);
+  };
+
   const chooseAspectMode = (mode: 'contain' | 'cover' | 'fill') => {
     setAspectMode(mode);
     localStorage.setItem('aspect_mode', mode);
@@ -8748,93 +8802,10 @@ function PlayPageClient() {
             {
               name: '画质',
               html: '画质',
-              selector: ([
-                { key: 'off', label: '关' },
-                { key: 'low', label: '轻' },
-                { key: 'std', label: '标准' },
-                { key: 'high', label: '强' },
-              ] as { key: QualityLevel; label: string }[]).map((option) => ({
-                html: option.label,
-                value: option.key,
-                default: qualityLevelRef.current === option.key,
-              })),
-              onSelect: async function (item: any) {
-                await chooseQualityLevel(item.value as QualityLevel);
-                return item.html;
-              },
-            },
-            {
-              name: '画面风格',
-              html: '画面风格',
-              selector: ([
-                { key: 'original', label: '原色' },
-                { key: 'clear', label: '清晰' },
-                { key: 'cinema', label: '影院' },
-                { key: 'vivid', label: '鲜艳' },
-                { key: 'soft', label: '柔和' },
-                { key: 'hdr', label: 'HDR感' },
-              ] as { key: PictureStyle; label: string }[]).map((option) => ({
-                html: option.label,
-                value: option.key,
-                default: pictureStyleRef.current === option.key,
-              })),
-              onSelect: function (item: any) {
-                changePictureStyle(item.value as PictureStyle);
-                return item.html;
-              },
-            },
-            {
-              name: '画面比例',
-              html: '画面比例',
-              selector: [
-                { html: '原始', value: 'contain' },
-                { html: '去黑边', value: 'cover' },
-                { html: '铺满', value: 'fill' },
-              ].map((option) => ({
-                ...option,
-                default: aspectModeRef.current === option.value,
-              })),
-              onSelect: function (item: any) {
-                chooseAspectMode(item.value as 'contain' | 'cover' | 'fill');
-                return item.html;
-              },
-            },
-            {
-              name: '对比原画',
-              html: '对比原画',
-              tooltip: '临时关掉处理，看原始画面',
-              switch: compareOriginalRef.current,
-              onSwitch: function (item: any) {
-                const next = !item.switch;
-                compareOriginalRef.current = next;
-                setCompareOriginal(next);
-                return next;
-              },
-            },
-            {
-              name: '人声增强',
-              html: '人声增强',
-              switch: audioVoiceRef.current,
-              onSwitch: function (item: any) {
-                const next = !item.switch;
-                chooseAudioVoice(next);
-                return next;
-              },
-            },
-            {
-              name: '音量增益',
-              html: '音量增益',
-              selector: [
-                { html: '原声', value: '0' },
-                { html: '+3dB', value: '3' },
-                { html: '+6dB', value: '6' },
-              ].map((option) => ({
-                ...option,
-                default: audioGainRef.current === Number(option.value),
-              })),
-              onSelect: function (item: any) {
-                chooseAudioGain(Number(item.value));
-                return item.html;
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="#ffffff" stroke-width="2"/><path d="M3 15.5l4.2-4.2a2 2 0 0 1 2.8 0l3.4 3.4" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="15.5" cy="9.5" r="1.6" fill="#ffffff"/></svg>',
+              onClick: function () {
+                openPicturePanel();
+                return '';
               },
             },
             {
@@ -11696,6 +11667,259 @@ function PlayPageClient() {
                   ref={artRef}
                   className='bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
                 ></div>
+
+                {/* 画面/声音面板：仿播放器原生设置菜单，全屏时挂到 fullscreen 元素里 */}
+                {picturePanelOpen && (() => {
+                  const host = fsHost || artRef.current?.parentElement || null;
+
+                  const rowCls =
+                    'w-full flex items-center justify-between h-11 px-1 text-[13px] text-white/90 border-b border-white/[0.07]';
+                  const backRowCls =
+                    'w-full flex items-center gap-1 h-11 px-1 text-[13px] text-white/90 border-b border-white/[0.07]';
+
+                  const renderHeader = () => {
+                    if (panelPage === 'root') {
+                      return (
+                        <div className='flex items-center justify-between h-11 px-1 border-b border-white/[0.07]'>
+                          <div className='flex items-center gap-4'>
+                            <button
+                              type='button'
+                              onClick={() => setPictureTab('video')}
+                              className={`text-[13px] font-medium ${pictureTab === 'video' ? 'text-white' : 'text-white/45'}`}
+                            >
+                              画面
+                            </button>
+                            <button
+                              type='button'
+                              onClick={() => setPictureTab('audio')}
+                              className={`text-[13px] font-medium ${pictureTab === 'audio' ? 'text-white' : 'text-white/45'}`}
+                            >
+                              声音
+                            </button>
+                          </div>
+                          <button
+                            type='button'
+                            onClick={() => setPicturePanelOpen(false)}
+                            className='w-6 h-6 flex items-center justify-center text-white/55 hover:text-white text-[13px]'
+                            aria-label='关闭'
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      );
+                    }
+                    const titles: Record<string, string> = {
+                      quality: '画质',
+                      style: '画面风格',
+                      aspect: '画面比例',
+                      gain: '音量增益',
+                    };
+                    return (
+                      <div className='flex items-center justify-between h-11 px-1 border-b border-white/[0.07]'>
+                        <button
+                          type='button'
+                          onClick={() => setPanelPage('root')}
+                          className='flex items-center gap-1 text-[13px] text-white/90'
+                        >
+                          <span className='text-[16px] leading-none'>‹</span>
+                          <span>{titles[panelPage] || ''}</span>
+                        </button>
+                        <button
+                          type='button'
+                          onClick={() => setPicturePanelOpen(false)}
+                          className='w-6 h-6 flex items-center justify-center text-white/55 hover:text-white text-[13px]'
+                          aria-label='关闭'
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  };
+
+                  const renderOption = (
+                    active: boolean,
+                    label: string,
+                    onClick: () => void,
+                    key: string
+                  ) => (
+                    <button
+                      key={key}
+                      type='button'
+                      onClick={onClick}
+                      className={`w-full flex items-center gap-2 h-11 px-1 text-[13px] border-b border-white/[0.07] ${active ? 'text-emerald-400' : 'text-white/85'
+                        }`}
+                    >
+                      <span className='w-3 text-[12px]'>{active ? '✓' : ''}</span>
+                      <span>{label}</span>
+                    </button>
+                  );
+
+                  let body: React.ReactNode = null;
+
+                  if (panelPage === 'quality') {
+                    body = (['off', 'low', 'std', 'high'] as QualityLevel[]).map((level) =>
+                      renderOption(
+                        qualityLevel === level,
+                        QUALITY_LABELS[level],
+                        () => {
+                          void chooseQualityLevel(level);
+                          setPanelPage('root');
+                        },
+                        level
+                      )
+                    );
+                  } else if (panelPage === 'style') {
+                    body = ([
+                      { key: 'original', label: '原色' },
+                      { key: 'clear', label: '清晰' },
+                      { key: 'cinema', label: '影院' },
+                      { key: 'vivid', label: '鲜艳' },
+                      { key: 'soft', label: '柔和' },
+                      { key: 'hdr', label: 'HDR感' },
+                    ] as { key: PictureStyle; label: string }[]).map((option) =>
+                      renderOption(
+                        pictureStyle === option.key,
+                        option.label,
+                        () => {
+                          changePictureStyle(option.key);
+                          setPanelPage('root');
+                        },
+                        option.key
+                      )
+                    );
+                  } else if (panelPage === 'aspect') {
+                    body = ([
+                      { key: 'contain', label: '原始' },
+                      { key: 'cover', label: '去黑边' },
+                      { key: 'fill', label: '铺满' },
+                    ] as { key: 'contain' | 'cover' | 'fill'; label: string }[]).map((option) =>
+                      renderOption(
+                        aspectMode === option.key,
+                        option.label,
+                        () => {
+                          chooseAspectMode(option.key);
+                          setPanelPage('root');
+                        },
+                        option.key
+                      )
+                    );
+                  } else if (panelPage === 'gain') {
+                    body = [
+                      { db: 0, label: '原声' },
+                      { db: 3, label: '+3dB' },
+                      { db: 6, label: '+6dB' },
+                    ].map((option) =>
+                      renderOption(
+                        audioGain === option.db,
+                        option.label,
+                        () => {
+                          chooseAudioGain(option.db);
+                          setPanelPage('root');
+                        },
+                        String(option.db)
+                      )
+                    );
+                  } else if (pictureTab === 'video') {
+                    body = (
+                      <>
+                        <button
+                          type='button'
+                          onClick={() => setPanelPage('quality')}
+                          className={rowCls}
+                        >
+                          <span>画质</span>
+                          <span className='flex items-center gap-1 text-white/45'>
+                            {QUALITY_LABELS[qualityLevel]}
+                            <span className='text-[15px] leading-none'>›</span>
+                          </span>
+                        </button>
+                        <button
+                          type='button'
+                          onClick={() => setPanelPage('style')}
+                          className={rowCls}
+                        >
+                          <span>画面风格</span>
+                          <span className='flex items-center gap-1 text-white/45'>
+                            {{
+                              original: '原色',
+                              clear: '清晰',
+                              cinema: '影院',
+                              vivid: '鲜艳',
+                              soft: '柔和',
+                              hdr: 'HDR感',
+                            }[pictureStyle]}
+                            <span className='text-[15px] leading-none'>›</span>
+                          </span>
+                        </button>
+                        <button
+                          type='button'
+                          onClick={() => setPanelPage('aspect')}
+                          className={rowCls}
+                        >
+                          <span>画面比例</span>
+                          <span className='flex items-center gap-1 text-white/45'>
+                            {{ contain: '原始', cover: '去黑边', fill: '铺满' }[aspectMode]}
+                            <span className='text-[15px] leading-none'>›</span>
+                          </span>
+                        </button>
+                        <button
+                          type='button'
+                          onPointerDown={() => setCompareOriginal(true)}
+                          onPointerUp={() => setCompareOriginal(false)}
+                          onPointerLeave={() => setCompareOriginal(false)}
+                          onPointerCancel={() => setCompareOriginal(false)}
+                          className={`${rowCls} select-none touch-none`}
+                        >
+                          <span>按住看原画</span>
+                          <span className='text-[11px] text-white/35'>{chainStat}</span>
+                        </button>
+                      </>
+                    );
+                  } else {
+                    body = (
+                      <>
+                        <div className={rowCls}>
+                          <span>人声增强</span>
+                          <button
+                            type='button'
+                            onClick={() => chooseAudioVoice(!audioVoice)}
+                            className={`relative w-9 h-[18px] rounded-full transition-colors ${audioVoice ? 'bg-emerald-500' : 'bg-white/25'
+                              }`}
+                            aria-label='人声增强'
+                          >
+                            <span
+                              className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${audioVoice ? 'left-[20px]' : 'left-[2px]'
+                                }`}
+                            />
+                          </button>
+                        </div>
+                        <button
+                          type='button'
+                          onClick={() => setPanelPage('gain')}
+                          className={rowCls}
+                        >
+                          <span>音量增益</span>
+                          <span className='flex items-center gap-1 text-white/45'>
+                            {audioGain === 0 ? '原声' : `+${audioGain}dB`}
+                            <span className='text-[15px] leading-none'>›</span>
+                          </span>
+                        </button>
+                        <p className='px-1 pt-2 text-[10px] leading-relaxed text-white/30'>
+                          人声增强提中频并压动态，适合台词被配乐盖住的老片。跨域直通源可能无效。
+                        </p>
+                      </>
+                    );
+                  }
+
+                  const panel = (
+                    <div className='absolute right-0 top-1/2 -translate-y-1/2 z-[900] w-[252px] max-h-[calc(100%-16px)] overflow-y-auto rounded-lg bg-[#0b0b0b]/95 ring-1 ring-white/10 text-white shadow-2xl'>
+                      {renderHeader()}
+                      <div className='px-2 pb-2'>{body}</div>
+                    </div>
+                  );
+                  if (!host) return null;
+                  return fsHost ? createPortal(panel, host) : panel;
+                })()}
 
                 {/* 换源加载蒙层 */}
                 {(isVideoLoading || videoError) && (
