@@ -2698,6 +2698,12 @@ export const UserMenu: React.FC = () => {
           break;
       }
     }
+    // 通知已挂载的页面（如播放页选集面板）重新读取本地设置
+    try {
+      window.dispatchEvent(new CustomEvent('moontv-local-settings-applied'));
+    } catch {
+      /* 旧环境不支持 CustomEvent 时忽略 */
+    }
     // 恢复时删除「未设置」的键：data 中不存在的白名单键视为源设备未设置，
     // 删除本地键回退默认，避免目标设备残留自定义值
     for (const key of LOCAL_SETTINGS_KEYS) {

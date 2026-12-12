@@ -1013,6 +1013,23 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
     episodes: [],
   };
 
+  // 云同步恢复设置后，重新读取本机的视图偏好（播放页已打开时也能即时生效）
+  useEffect(() => {
+    const applyFromStorage = () => {
+      const saved = localStorage.getItem('episode_view_mode');
+      if (saved === 'grid' || saved === 'list') {
+        userSetViewModeRef.current = true;
+        setEpisodeViewMode(saved);
+      }
+    };
+    window.addEventListener('moontv-local-settings-applied', applyFromStorage);
+    return () =>
+      window.removeEventListener(
+        'moontv-local-settings-applied',
+        applyFromStorage
+      );
+  }, []);
+
   // 弹幕/TMDB 提供了分集名称时，选集改为列表形式展示
   const hasRichEpisodeNames = useMemo(
     () =>
