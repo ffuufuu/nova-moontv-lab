@@ -580,11 +580,22 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   const [showTitleCorrect, setShowTitleCorrect] = useState<boolean>(false);
 
   // 集数视图模式（列表/网格）与三点菜单
+  // 记住用户的选择：存 localStorage，进页面就读，不再每次都回到自动判断
   const [episodeViewMode, setEpisodeViewMode] = useState<'grid' | 'list'>(
-    'grid'
+    () => {
+      if (typeof window !== 'undefined') {
+        const saved = localStorage.getItem('episode_view_mode');
+        if (saved === 'grid' || saved === 'list') return saved;
+      }
+      return 'grid';
+    }
   );
-  // 用户是否手动切过视图（切过后不再随分集名自动切换）
-  const userSetViewModeRef = useRef<boolean>(false);
+  // 用户手动切过（或本地已存过偏好）就不再随分集名自动切换
+  const userSetViewModeRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      (localStorage.getItem('episode_view_mode') === 'grid' ||
+        localStorage.getItem('episode_view_mode') === 'list')
+  );
   const [showEpisodeMenu, setShowEpisodeMenu] = useState<boolean>(false);
   const episodeMenuRef = useRef<HTMLDivElement>(null);
 
@@ -1158,9 +1169,15 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                     className='w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors'
                     onClick={() => {
                       userSetViewModeRef.current = true;
-                      setEpisodeViewMode((m) =>
-                        m === 'list' ? 'grid' : 'list'
-                      );
+                      setEpisodeViewMode((m) => {
+                        const next = m === 'list' ? 'grid' : 'list';
+                        try {
+                          localStorage.setItem('episode_view_mode', next);
+                        } catch {
+                          /* 隐私模式写不进去也不影响本次 */
+                        }
+                        return next;
+                      });
                       setShowEpisodeMenu(false);
                     }}
                   >
