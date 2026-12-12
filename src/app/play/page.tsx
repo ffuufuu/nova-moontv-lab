@@ -5400,6 +5400,24 @@ function PlayPageClient() {
   };
 
   const loadQualityLadder = async () => {
+    // 先用当前源自己的码率档兜底，卡片立刻有数，不用等探测
+    const seed: Record<string, { count: number; bandwidth: number }> = {};
+    const seedVideo = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+    const seedHls = (seedVideo as any)?.hls;
+    if (seedHls && Array.isArray(seedHls.levels)) {
+      seedHls.levels.forEach((level: any) => {
+        const height = getHlsLevelHeight(level);
+        if (!height) return;
+        const key = String(height);
+        const bandwidth = Number(level?.bitrate) || 0;
+        const bucket = seed[key] || { count: 0, bandwidth: 0 };
+        bucket.count = Math.max(bucket.count, 1);
+        bucket.bandwidth = Math.max(bucket.bandwidth, bandwidth);
+        seed[key] = bucket;
+      });
+    }
+    setQualityLadder(seed);
+
     const sources = availableSourcesRef.current || [];
     const targets = sources
       .map((item) => {
@@ -5422,8 +5440,13 @@ function PlayPageClient() {
 
     setQualityLoading(true);
     try {
-      const results = await probeSourceUrls(targets.map((item) => item.url));
-      const ladder: Record<string, { count: number; bandwidth: number }> = {};
+      const results = await Promise.race([
+        probeSourceUrls(targets.map((item) => item.url)),
+        new Promise<Awaited<ReturnType<typeof probeSourceUrls>>>((resolve) =>
+          setTimeout(() => resolve([]), 9000)
+        ),
+      ]);
+      const ladder: Record<string, { count: number; bandwidth: number }> = { ...seed };
       const picks: Record<
         string,
         { source: string; id: string; title: string; bandwidth: number }
@@ -5469,7 +5492,6 @@ function PlayPageClient() {
   };
 
   const applyQualityLevel = async (height: number | 'auto') => {
-    setPicturePanelOpen(false);
 
     const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
     const hls = (video as any)?.hls;
@@ -11738,6 +11760,172 @@ function PlayPageClient() {
 
               </div>
 
+              {/* 画质面板（卡片式，不遮全屏） */}
+              {picturePanelOpen && (
+                <div className='mt-3 rounded-xl border border-gray-200/70 dark:border-zinc-700/70 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-sm p-3 flex-shrink-0'>
+                  <div className='flex items-center justify-between mb-2.5'>
+                    <div className='flex items-center gap-2'>
+                      <span className='text-sm font-semibold text-gray-900 dark:text-gray-100'>
+                        画质
+                      </span>
+                      <span className='text-xs text-gray-500 dark:text-gray-400'>
+                        {currentHeight
+                          ? currentHeight >= 2160
+                            ? '4K'
+                            : `${currentHeight}P`
+                          : '—'}
+                      </span>
+                      {qualityLoading && (
+                        <span className='text-[11px] text-emerald-600 dark:text-emerald-400'>
+                          检测中…
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type='button'
+                      onClick={() => setPicturePanelOpen(false)}
+                      className='w-6 h-6 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                      aria-label='关闭'
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className='text-[11px] text-gray-500 dark:text-gray-400 mb-1.5'>清晰度</div>
+                  <div className='grid grid-cols-3 sm:grid-cols-5 gap-1.5'>
+                    {([
+                      { key: 'auto' as const, label: '自动', desc: '按网络' },
+                      { key: 2160, label: '4K', desc: '超清' },
+                      { key: 1080, label: '1080P', desc: '高清' },
+                      { key: 720, label: '720P', desc: '清晰' },
+                      { key: 480, label: '480P', desc: '省流' },
+                    ]).map((option) => {
+                      const isAuto = option.key === 'auto';
+                      const height = option.key as number;
+                      const bucket = isAuto ? null : qualityLadder[String(height)];
+                      const active = isAuto
+                        ? currentHeight === 0
+                        : currentHeight >= height && currentHeight < height + 200;
+                      const enabled = isAuto || !!bucket || active;
+
+                      return (
+                        <button
+                          key={String(option.key)}
+                          type='button'
+                          disabled={!enabled}
+                          onClick={() => void applyQualityLevel(isAuto ? 'auto' : height)}
+                          className={`rounded-lg px-2 py-2 text-left ring-1 transition-all ${
+                            active
+                              ? 'ring-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
+                              : enabled
+                                ? 'ring-gray-200 dark:ring-zinc-700 bg-white/70 dark:bg-zinc-800/60'
+                                : 'ring-gray-100 dark:ring-zinc-800 opacity-45'
+                          }`}
+                        >
+                          <div
+                            className={`text-xs font-semibold ${
+                              active
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-900 dark:text-gray-100'
+                            }`}
+                          >
+                            {option.label}
+                          </div>
+                          <div className='text-[10px] text-gray-400 mt-0.5 truncate'>
+                            {isAuto
+                              ? option.desc
+                              : bucket
+                                ? `${bucket.count}源 · ${formatBandwidth(bucket.bandwidth)}`
+                                : option.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3'>
+                    <div>
+                      <div className='text-[11px] text-gray-500 dark:text-gray-400 mb-1.5'>画面风格</div>
+                      <div className='grid grid-cols-3 gap-1.5'>
+                        {([
+                          { key: 'original' as const, label: '原色' },
+                          { key: 'clear' as const, label: '清晰' },
+                          { key: 'cinema' as const, label: '影院' },
+                        ]).map((option) => {
+                          const active = pictureStyle === option.key;
+                          return (
+                            <button
+                              key={option.key}
+                              type='button'
+                              onClick={() => changePictureStyle(option.key)}
+                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ring-1 transition-all ${
+                                active
+                                  ? 'ring-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : 'ring-gray-200 dark:ring-zinc-700 bg-white/70 dark:bg-zinc-800/60 text-gray-800 dark:text-gray-200'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className='text-[11px] text-gray-500 dark:text-gray-400 mb-1.5'>锐化</div>
+                      <div className='grid grid-cols-4 gap-1.5'>
+                        {([
+                          { key: 'off' as const, label: '关' },
+                          { key: 0.2, label: '轻' },
+                          { key: 0.35, label: '标准' },
+                          { key: 0.55, label: '强' },
+                        ]).map((option) => {
+                          const active =
+                            option.key === 'off'
+                              ? !sharpenEnabled
+                              : sharpenEnabled &&
+                                Math.abs(sharpenStrength - (option.key as number)) < 0.01;
+                          return (
+                            <button
+                              key={String(option.key)}
+                              type='button'
+                              onClick={() => void pickSharpenLevel(option.key)}
+                              className={`rounded-lg px-1 py-1.5 text-xs font-medium ring-1 transition-all ${
+                                active
+                                  ? 'ring-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : 'ring-gray-200 dark:ring-zinc-700 bg-white/70 dark:bg-zinc-800/60 text-gray-800 dark:text-gray-200'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className='flex items-center justify-between mt-3 pt-2.5 border-t border-gray-200/70 dark:border-zinc-700/70'>
+                    <div className='text-[11px] text-gray-500 dark:text-gray-400'>
+                      深度去块 · 先压压缩块再锐化，吃性能
+                    </div>
+                    <button
+                      type='button'
+                      onClick={() => void toggleDeblock(!deblockEnabled)}
+                      className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 ${
+                        deblockEnabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-zinc-700'
+                      }`}
+                      aria-label='深度去块'
+                    >
+                      <span
+                        className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${
+                          deblockEnabled ? 'left-[22px]' : 'left-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* 第三方应用打开工具条已隐藏（自用精简） */}
               {videoUrl && !playSync.isInRoom && (
                 <div className={`${showPlayerToolbar ? '' : 'hidden'} mt-3 px-2 lg:flex-shrink-0`}>
@@ -12663,196 +12851,6 @@ function PlayPageClient() {
       </div>
 
       {/* Toast通知 */}
-      {/* 画质面板 */}
-      {picturePanelOpen && (
-        <div
-          className='fixed inset-0 z-[9998] bg-black/60'
-          onClick={() => setPicturePanelOpen(false)}
-        >
-          <div
-            className='absolute right-0 top-0 h-full w-full max-w-md bg-[#0e0e0e]/96 backdrop-blur-md overflow-y-auto pb-24'
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className='flex items-center justify-between px-5 pt-5 pb-2'>
-              <div className='flex items-baseline gap-3'>
-                <span className='text-xl font-medium text-white'>画质</span>
-                <span className='text-xs text-white/40'>
-                  {currentHeight
-                    ? currentHeight >= 2160
-                      ? '4K'
-                      : `${currentHeight}P`
-                    : '—'}
-                </span>
-              </div>
-              <button
-                type='button'
-                onClick={() => setPicturePanelOpen(false)}
-                className='w-8 h-8 flex items-center justify-center text-white/60 hover:text-white text-lg'
-                aria-label='关闭'
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className='px-5 mt-3'>
-              <div className='text-xs text-white/40 mb-2'>清晰度</div>
-              <div className='grid grid-cols-3 gap-2'>
-                {([
-                  { key: 'auto' as const, label: '自动', desc: '按网络' },
-                  { key: 2160, label: '4K', desc: '超高清' },
-                  { key: 1080, label: '1080P', desc: '高清' },
-                  { key: 720, label: '720P', desc: '清晰' },
-                  { key: 480, label: '480P', desc: '省流' },
-                ]).map((option) => {
-                  const isAuto = option.key === 'auto';
-                  const height = option.key as number;
-                  const bucket = isAuto ? null : qualityLadder[String(height)];
-                  const active = isAuto
-                    ? currentHeight === 0
-                    : currentHeight >= height && currentHeight < height + 200;
-                  const enabled = isAuto || !!bucket || active;
-                  const sub = isAuto
-                    ? '按网络'
-                    : qualityLoading && !bucket
-                      ? '检测中…'
-                      : bucket
-                        ? `${bucket.count} 源 · ${formatBandwidth(bucket.bandwidth)}`
-                        : '无可用源';
-
-                  return (
-                    <button
-                      key={String(option.key)}
-                      type='button'
-                      disabled={!enabled}
-                      onClick={() => void applyQualityLevel(isAuto ? 'auto' : height)}
-                      className={`rounded-xl px-2.5 py-3 text-left transition-all ${
-                        active
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-400'
-                          : enabled
-                            ? 'bg-white/[0.06] ring-1 ring-white/10'
-                            : 'bg-white/[0.02] ring-1 ring-white/5 opacity-45'
-                      }`}
-                    >
-                      <div
-                        className={`text-sm font-medium ${
-                          active ? 'text-emerald-300' : 'text-white/90'
-                        }`}
-                      >
-                        {option.label}
-                      </div>
-                      <div className='text-[11px] text-white/40 mt-1 truncate'>{sub}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className='px-5 mt-3'>
-              <div className='text-xs text-white/40 mb-2'>画面风格</div>
-              <div className='grid grid-cols-3 gap-2'>
-                {([
-                  { key: 'original' as const, label: '原色', desc: '原始调色' },
-                  { key: 'clear' as const, label: '清晰', desc: '提对比' },
-                  { key: 'cinema' as const, label: '影院', desc: '暖调' },
-                ]).map((option) => {
-                  const active = pictureStyle === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type='button'
-                      onClick={() => changePictureStyle(option.key)}
-                      className={`rounded-xl px-2.5 py-3 text-left transition-all ${
-                        active
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-400'
-                          : 'bg-white/[0.06] ring-1 ring-white/10'
-                      }`}
-                    >
-                      <div
-                        className={`text-sm font-medium ${
-                          active ? 'text-emerald-300' : 'text-white/90'
-                        }`}
-                      >
-                        {option.label}
-                      </div>
-                      <div className='text-[11px] text-white/40 mt-1'>{option.desc}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className='px-5 mt-6'>
-              <div className='text-xs text-white/40 mb-2'>锐化</div>
-              <div className='grid grid-cols-4 gap-2'>
-                {([
-                  { key: 'off' as const, label: '关闭', desc: '不处理' },
-                  { key: 0.2, label: '轻', desc: '自然' },
-                  { key: 0.35, label: '标准', desc: '明显' },
-                  { key: 0.55, label: '强', desc: '激进' },
-                ]).map((option) => {
-                  const active =
-                    option.key === 'off'
-                      ? !sharpenEnabled
-                      : sharpenEnabled &&
-                        Math.abs(sharpenStrength - (option.key as number)) < 0.01;
-                  return (
-                    <button
-                      key={String(option.key)}
-                      type='button'
-                      onClick={() => void pickSharpenLevel(option.key)}
-                      className={`rounded-xl px-2 py-3 text-center transition-all ${
-                        active
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-400'
-                          : 'bg-white/[0.06] ring-1 ring-white/10'
-                      }`}
-                    >
-                      <div
-                        className={`text-sm font-medium ${
-                          active ? 'text-emerald-300' : 'text-white/90'
-                        }`}
-                      >
-                        {option.label}
-                      </div>
-                      <div className='text-[11px] text-white/40 mt-1'>{option.desc}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className='px-5 mt-6'>
-              <div className='text-xs text-white/40 mb-2'>进阶</div>
-              <div className='flex items-center justify-between rounded-xl bg-white/[0.06] ring-1 ring-white/10 px-4 py-3'>
-                <div>
-                  <div className='text-sm text-white/90'>深度去块</div>
-                  <div className='text-[11px] text-white/40 mt-0.5'>
-                    先压掉压缩块再锐化，比较吃性能
-                  </div>
-                </div>
-                <button
-                  type='button'
-                  onClick={() => void toggleDeblock(!deblockEnabled)}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${
-                    deblockEnabled ? 'bg-emerald-500' : 'bg-white/20'
-                  }`}
-                  aria-label='深度去块'
-                >
-                  <span
-                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${
-                      deblockEnabled ? 'left-[22px]' : 'left-0.5'
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-
-            <div className='px-5 mt-6 text-[11px] leading-5 text-white/35'>
-              清晰度优先切当前源的多码率档；当前源没有这一档时，会自动换到该档画质最好的源。锐化只提高边缘对比度，不会凭空补细节。
-            </div>
-          </div>
-        </div>
-      )}
-
       {toast && <Toast {...toast} />}
 
       <input

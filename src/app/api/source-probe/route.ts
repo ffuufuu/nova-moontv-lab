@@ -223,7 +223,7 @@ async function measureBitrate(mediaUrl: string): Promise<number> {
     const text = await readLimitedText(res);
     clearTimeout(timer);
 
-    const segments = parseSegments(text, mediaUrl).slice(0, 3);
+    const segments = parseSegments(text, mediaUrl).slice(0, 2);
     if (segments.length === 0) return 0;
 
     const sizes = await Promise.all(segments.map((seg) => getSegmentSize(seg.uri)));
