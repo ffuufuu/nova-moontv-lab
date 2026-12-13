@@ -45,6 +45,8 @@ export interface CASRendererOptions {
   onPerfDrop?: () => void;
   /** 渲染失败（多为跨域读帧受限）时的回调 */
   onError?: (err: unknown) => void;
+  /** WebGL 上下文被系统回收后恢复的回调，调用方应重建整条链 */
+  onContextLost?: () => void;
 }
 
 export interface CASRendererController {
@@ -52,6 +54,10 @@ export interface CASRendererController {
   setQuality: (preset: QualityPreset) => void;
   setStyle: (preset: StylePreset) => void;
   getAverageCost: () => number;
+  /** 上一次成功上传并绘制的时刻（performance.now），用于判断画面是否停更 */
+  getLastDrawAt: () => number;
+  /** WebGL 上下文是否已被系统回收（此时画面是死的，必须重建） */
+  isContextLost: () => boolean;
 }
 
 const VERTEX_SHADER = `#version 300 es
@@ -291,6 +297,23 @@ export function createCASRenderer(
   let perfDropFired = false;
   let avgCost = 0;
   let sampleCount = 0;
+  let lastDrawAt = 0;
+  // 手机切后台时系统常直接回收 WebGL 上下文。丢失后所有绘制调用都变成静默无效，
+  // 不抛异常，结果是画布永远停在最后一帧——只能重建整条链才能恢复。
+  let contextLost = false;
+
+  const handleContextLost = (event: Event) => {
+    event.preventDefault();
+    contextLost = true;
+  };
+
+  const handleContextRestored = () => {
+    contextLost = false;
+    options.onContextLost?.();
+  };
+
+  canvas.addEventListener('webglcontextlost', handleContextLost, false);
+  canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
 
   const uploadTexture = (): boolean => {
     const width = video.videoWidth;
@@ -314,6 +337,10 @@ export function createCASRenderer(
 
   const drawFrame = (): void => {
     if (stopped || halted) return;
+    if (contextLost || gl.isContextLost()) {
+      contextLost = true;
+      return;
+    }
     if (video.readyState < 2 || video.ended) return;
 
     const start = performance.now();
@@ -328,6 +355,8 @@ export function createCASRenderer(
     }
 
     // 上传是同步的，这里量到的耗时能反映真实开销
+    if (!gl.isContextLost()) lastDrawAt = performance.now();
+    else contextLost = true;
     const cost = performance.now() - start;
     sampleCount += 1;
     avgCost = sampleCount === 1 ? cost : avgCost * 0.9 + cost * 0.1;
@@ -367,6 +396,8 @@ export function createCASRenderer(
     stop: () => {
       if (stopped) return;
       stopped = true;
+      canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
       if (frameHandle && typeof withRVFC.cancelVideoFrameCallback === 'function') {
         withRVFC.cancelVideoFrameCallback(frameHandle);
       }
@@ -402,5 +433,7 @@ export function createCASRenderer(
       gl.uniform1f(uBrightness, preset.brightness ?? 1);
     },
     getAverageCost: () => avgCost,
+    getLastDrawAt: () => lastDrawAt,
+    isContextLost: () => contextLost || gl.isContextLost(),
   };
 }

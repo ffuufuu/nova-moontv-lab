@@ -5412,7 +5412,29 @@ function PlayPageClient() {
   };
 
   // ===== 画质锐化（WebGL2，单 pass，不放大分辨率）=====
-  const initPictureChain = async () => {
+  // 画质链自愈：手机切后台时 WebGL 上下文会被系统回收，绘制变成静默无效，
+  // 画布就永远停在最后一帧。这里统一做「检测 -> 重建」，用户不用手动关画质。
+  const pictureRebuildLockRef = useRef(false);
+  const initPictureChainRef = useRef<((silent?: boolean) => Promise<void>) | null>(null);
+
+  const schedulePictureRebuild = () => {
+    if (pictureRebuildLockRef.current) return;
+    pictureRebuildLockRef.current = true;
+    window.setTimeout(() => {
+      void (async () => {
+        try {
+          await initPictureChainRef.current?.(true);
+        } catch {
+          /* ignore */
+        }
+        window.setTimeout(() => {
+          pictureRebuildLockRef.current = false;
+        }, 2500);
+      })();
+    }, 150);
+  };
+
+  const initPictureChain = async (silent = false) => {
     if (!artPlayerRef.current?.video) return;
 
     let outputCanvas: HTMLCanvasElement | null = null;
@@ -5515,6 +5537,10 @@ function PlayPageClient() {
             }
           })();
         },
+        // 切后台被系统回收上下文后，画面会永远停在最后一帧：重建整条链
+        onContextLost: () => {
+          schedulePictureRebuild();
+        },
       });
 
       sharpenRef.current = { controller, canvas: outputCanvas };
@@ -5522,7 +5548,7 @@ function PlayPageClient() {
       syncAnime4KCanvasFlip();
       applyPictureStyle();
 
-      if (artPlayerRef.current) {
+      if (!silent && artPlayerRef.current) {
         artPlayerRef.current.notice.show = '画质处理已开启';
       }
     } catch (err) {
@@ -5583,6 +5609,36 @@ function PlayPageClient() {
     tuneActive(pictureTuneRef.current);
 
   // 把面板上的选择同步到渲染器：没有就建，有就只改 uniform
+  // 帧循环守护：画面 2.5 秒没更新（或上下文已丢失）就重建画质链
+  useEffect(() => {
+    initPictureChainRef.current = initPictureChain;
+
+    const check = () => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      const entry = sharpenRef.current;
+      const controller = entry?.controller;
+      if (!video || !controller) return;
+      if (document.hidden || video.paused || video.ended) return;
+      if (video.readyState < 2) return;
+
+      const lost = controller.isContextLost?.() === true;
+      const last = controller.getLastDrawAt?.() || 0;
+      const stale = !last || performance.now() - last > 2500;
+      if (lost || stale) schedulePictureRebuild();
+    };
+
+    const timer = window.setInterval(check, 2000);
+    const onVisibilityChange = () => {
+      if (!document.hidden) window.setTimeout(check, 700);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const syncPictureChain = async () => {
     if (!needPictureChain()) {
       await cleanupSharpen();
