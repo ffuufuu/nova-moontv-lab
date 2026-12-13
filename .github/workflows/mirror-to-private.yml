@@ -49,4 +49,7 @@ jobs:
         run: |
           # 密钥常常带着尾随换行，URL 里会直接解析失败，先清掉空白字符
           CLEAN_TOKEN="$(printf '%s' "$TOKEN" | tr -d '\r\n[:space:]')"
+          # actions/checkout 会给 github.com 写死一个 extraheader（工作流自带的令牌），
+          # 它的优先级高于 URL 里的凭据，不清掉的话会拿公开仓的令牌去推私有仓，报 Repository not found
+          git config --local --unset-all "http.https://github.com/.extraheader" || true
           git push "https://x-access-token:${CLEAN_TOKEN}@github.com/ffuufuu/nova-moontv.git" HEAD:main
