@@ -644,3 +644,4 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **仓库密钥**（公开仓）：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`PRIVATE_SYNC_TOKEN`。私有仓原有的部署密钥保留但已不触发部署。
 - **验证**：公开仓 Actions 构建 3 分 16 秒成功，部署版本 `c00b46db-d13d-4c33-82d5-a5470570ee52`；私有仓对应工作流显示 skipped；两边 HEAD 均为 `651a9bc`；`/login` 200。
 - **待改进**：`PRIVATE_SYNC_TOKEN` 目前复用 gh CLI 的 OAuth 令牌（`gho_`），作用域覆盖账号下所有仓库，建议后续换成只对 `nova-moontv` 有 Contents 读写权限的细粒度 PAT。
+- **反向同步（同日补）**：新增 `.github/workflows/mirror-to-public.yml`，私有仓被直接改动时把 `main` 快进推回公开仓，两个仓从此双向自动对齐。私有仓密钥 `PUBLIC_SYNC_TOKEN`，只做快进、分叉直接报红不强推。
