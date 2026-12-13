@@ -1,7 +1,13 @@
 # 服务器部署手册（Nova 影库 · Docker + Kvrocks）
 
-> 对应镜像 `ghcr.io/ffuufuu/nova-moontv`，当前版本 1.7.0
+> 对应镜像 `ghcr.io/ffuufuu/nova-moontv`，当前版本 1.7.1
 > 这份是**自己一台服务器从零装起来**的完整流程，和 `cloudflare-deploy.md` 是两条平行线路。
+>
+> **镜像什么时候更新**：仓库里 `Build & Push Image` 工作流在推到 `main` 且包含代码改动时自动构建，产出 `latest` 和 `:<commit sha>` 两个 tag，纯文档提交不触发。所以「代码合了但镜像还是旧的」是正常的，等 5–8 分钟或者去 Actions 手动跑一次。
+>
+> **两个仓各有一份镜像**，`ghcr.io/ffuufuu/nova-moontv:latest` 和 `ghcr.io/ffuufuu/nova-moontv-lab:latest`，内容一致（同一份代码），**挑一个用到底，别在两个 tag 之间来回切**，否则回滚时会拿错版本。本文档统一按 `nova-moontv:latest` 写。
+>
+> **和 Cloudflare 那条线完全无关**：CF 那边部署的是 Worker，服务器这边跑的是 Docker + kvrocks，数据各自独立，改一边不影响另一边。
 
 ---
 
@@ -274,6 +280,9 @@ server {
 ## 十一、升级与回滚
 
 **升级前先留一手**，把当前镜像打一个备份 tag：
+
+> 前提：`latest` 已经真的更新过了。确认方法是 `docker compose pull` 的输出里能看到新的 digest（`Status: Downloaded newer image`），显示 `Image is up to date` 说明镜像还没重建，去 Actions 看 `Build & Push Image` 是否跑过。
+
 
 ```bash
 docker tag ghcr.io/ffuufuu/nova-moontv:latest ghcr.io/ffuufuu/nova-moontv:rollback-prev
