@@ -175,6 +175,10 @@ function shouldSkipAuth(pathname: string): boolean {
     '/icons/',
     '/logo.png',
     '/screenshot.png',
+    // Service Worker 脚本必须免登录，否则浏览器拉脚本时被重定向成登录页 HTML，
+    // 旧 SW 既更新不了也注销不掉（会一直喂过期缓存）。
+    '/sw.js',
+    '/push-sw.js',
   ];
 
   return skipPaths.some((path) => pathname.startsWith(path));
