@@ -662,3 +662,16 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
   2. 工作流瘦身：用户已把所有工作流全启用，私有仓的 `Build & Push Image`（三条）与公开仓重复构建同一份代码，私有仓计费；建议只留公开仓那套，未执行。
   3. `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN` 目前复用 gh CLI 的 `gho_` 令牌，作用域过宽，建议换细粒度 PAT。
   4. 画质面板「深度去块」是否恢复为独立开关或滑块（用户提过，选项 A 开关 / B 滑块，尚未选）。
+
+## 2026-12-13 播放卡死自动换源（S1 落地）
+
+- **诉求**：某些源直接卡住不播放（源问题或网络问题），播放器不会自己切到能用的源；此前只做了方案，这次落地。
+- **判定**：每秒读一次 `video.currentTime`。播放中（非暂停、非拖动、非房员）+ `readyState < 3` + 连续 8 秒推进不到 0.2 秒 → 判为卡住。
+- **两层动作**：
+  1. 第一次卡 8 秒：只自救，`hls.startLoad(-1)`，有 `video.error` 时再 `recoverMediaError()`，不换源，提示「网络不稳，正在重试当前源」。
+  2. 自救后仍卡 5 秒：才调 `tryAutoFailover` 换源，提示「当前源无响应，已自动切换备用源」。
+- **护栏**：起播/换源后 12 秒宽限期；换源后 20 秒冷却；本集最多自动切 2 次；本次会话内卡过的源进黑名单不再切回；无其它源时提示手动换源；观影室房员（`playSync.shouldDisableControls`）完全不参与。
+- **复用**：原先 HLS 连续 2 次 fatal 的那段“随便找一条别的源”逻辑改为走同一个 `tryAutoFailover`，现在也会计入次数、进黑名单、遵守冷却。
+- **保留状态**：走的是既有 `handleSourceChange`，进度、倍速、音量、画质档与风格、音画偏移、全屏都由原流程延续。
+- **相关状态**：`hlsInstanceRef`（自救用）、`badSourceSetRef`、`autoFailoverCountRef`、`lastFailoverAtRef`、`failoverGraceUntilRef`、`stallTicksRef`、`stallRecoverTriedRef`。
+- 本地构建通过；自动部署成功，版本 `da66feb9-a626-4493-bedf-6ef187efb639`；`/login` 200。
