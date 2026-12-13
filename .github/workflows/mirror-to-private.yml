@@ -47,4 +47,6 @@ jobs:
         env:
           TOKEN: ${{ secrets.PRIVATE_SYNC_TOKEN }}
         run: |
-          git push "https://x-access-token:${TOKEN}@github.com/ffuufuu/nova-moontv.git" HEAD:main
+          # 密钥常常带着尾随换行，URL 里会直接解析失败，先清掉空白字符
+          CLEAN_TOKEN="$(printf '%s' "$TOKEN" | tr -d '\r\n[:space:]')"
+          git push "https://x-access-token:${CLEAN_TOKEN}@github.com/ffuufuu/nova-moontv.git" HEAD:main
