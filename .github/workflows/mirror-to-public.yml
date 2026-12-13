@@ -1,0 +1,55 @@
+name: 同步到公开库
+
+# 与 mirror-to-private.yml 对称：私有仓 nova-moontv 若被直接改动，
+# 这里把最新 main 推回公开仓 nova-moontv-lab，让两个仓库的 main 始终一致。
+# 只在私有仓执行（下面 if 判断仓库名），公开仓里不会跑，避免互相推形成循环。
+#
+# 需要 secret：PUBLIC_SYNC_TOKEN —— 对公开仓有 Contents: Read and write 权限的令牌
+# 没配就自动跳过，不会报红。
+#
+# 只做快进推送：两边同时被改出现分叉时直接失败报红，绝不强推覆盖。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-to-public
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: github.repository == 'ffuufuu/nova-moontv'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查同步令牌
+        id: guard
+        env:
+          TOKEN: ${{ secrets.PUBLIC_SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "未配置 PUBLIC_SYNC_TOKEN，跳过同步"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 检出代码
+        if: steps.guard.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 推送到公开库
+        if: steps.guard.outputs.skip != '1'
+        env:
+          TOKEN: ${{ secrets.PUBLIC_SYNC_TOKEN }}
+        run: |
+          CLEAN_TOKEN="$(printf '%s' "$TOKEN" | tr -d '\r\n[:space:]')"
+          # checkout 会写死 github.com 的 extraheader，优先级高于 URL 凭据，先清掉
+          git config --local --unset-all "http.https://github.com/.extraheader" || true
+          git push "https://x-access-token:${CLEAN_TOKEN}@github.com/ffuufuu/nova-moontv-lab.git" HEAD:main
