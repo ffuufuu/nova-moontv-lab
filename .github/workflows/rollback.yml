@@ -1,30 +1,42 @@
-name: 回退上一版本
+name: 版本管理（回退 / 重建）
 
-# 线上救急闸门：把 Worker 的流量切回上一个（或指定）部署版本。
-# 只做这一件事，不碰代码、不改配置、不跑迁移。
+# 线上救急闸门 + 版本查看。三件事，各管一段：
+#   1. 每次运行都会先把「最近 10 个线上版本」和「最近 10 次提交」打到运行摘要里
+#   2. 填 commit → 用仓库历史上的某次提交重新构建并部署（这才是真正的「回退代码」）
+#   3. 填 version-id（或都留空）→ 把 Worker 流量切回该版本（秒级，不重新构建）
 #
-# ⚠️ 它不会回退仓库里的代码。回退线上之后，记得把出问题的那笔提交 revert 掉，
-# 否则下一次 push 触发自动部署，坏版本又会被推上去。
+# ⚠️ 只切流量不会改仓库代码。切完记得把出问题的那笔提交 revert 掉，
+#    否则下一次 push 触发自动部署，坏版本又会被推上去。
+#    想一步到位就用 commit 那条路。
 #
 # 只在公开仓 nova-moontv-lab 执行（部署仓），私有仓点了也会跳过。
 
 on:
   workflow_dispatch:
     inputs:
-      version-id:
-        description: '要回退到的版本 ID，留空 = 上一个版本'
+      commit:
+        description: '① 用哪个提交重新构建（填短 SHA，如 c6913b1；填了就忽略下面的 version-id）'
         required: false
         default: ''
+      version-id:
+        description: '② 切流量到哪个线上版本（留空 = 上一个版本）'
+        required: false
+        default: ''
+      list-only:
+        description: '只看不干：只输出版本/提交清单，不做任何变更'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
-  group: rollback
+  group: version-manage
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  rollback:
+  list:
     if: github.repository == 'ffuufuu/nova-moontv-lab'
     runs-on: ubuntu-latest
     steps:
@@ -35,7 +47,114 @@ jobs:
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
-            echo "缺少 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，无法回退"
+            echo "缺少 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，无法查询版本"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 检出代码
+        if: steps.guard.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 输出线上版本与提交清单
+        if: steps.guard.outputs.skip != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 deployments list --name moontv-plus --json > versions.json || echo '[]' > versions.json
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          def load():
+              try:
+                  raw = open('versions.json', encoding='utf-8').read()
+                  return json.loads(raw[raw.index('['):])
+              except Exception:
+                  return []
+          data = load()
+          print("## 线上版本（最近 10 个）\n")
+          if not data:
+              print("> 没读到版本列表，检查 token 权限（需要 Workers Scripts:Edit）\n")
+          else:
+              print("| # | 版本 ID | 创建时间 (UTC) |")
+              print("|---|---|---|")
+              for i, d in enumerate(data[-10:][::-1], 1):
+                  vid = (d.get('versions') or [{}])[0].get('version_id', '')
+                  mark = " ← 当前" if i == 1 else ""
+                  print(f"| {i} | `{vid}`{mark} | {d.get('created_on','')} |")
+              print("\n> 第 1 行就是当前线上版本。要切流量就把它下面的 ID 填进 `version-id`。\n")
+          print("\n## 仓库提交（最近 10 次）\n")
+          print("| 提交 | 说明 |")
+          print("|---|---|")
+          import subprocess
+          log = subprocess.run(["git","log","-10","--pretty=format:| `%h` | %s |"], capture_output=True, text=True).stdout
+          print(log or "（读取失败）")
+          print()
+          PY
+
+  rebuild-from-commit:
+    needs: list
+    if: github.repository == 'ffuufuu/nova-moontv-lab' && inputs.commit != '' && inputs.list-only == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出指定提交
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+
+      - name: 记录实际使用的提交
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          echo "::notice title=按提交重建::输入 ${{ inputs.commit }} 实际检出 $SHA"
+          echo "### 按提交重建：\`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建
+        env:
+          NEXT_PUBLIC_STORAGE_TYPE: d1
+          NODE_ENV: production
+        run: pnpm run build:cloudflare
+
+      - name: 部署
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --message "回退重建 ${{ inputs.commit }}"
+          packageManager: pnpm
+          wranglerVersion: '4.60.0'
+
+      - name: 提醒
+        run: |
+          echo "::notice title=重建完成::线上已用 ${{ inputs.commit }} 重新构建部署。仓库 main 未变，若要长期停在这个版本，请自行 revert 后续提交。"
+
+  rollback-version:
+    needs: list
+    if: github.repository == 'ffuufuu/nova-moontv-lab' && inputs.commit == '' && inputs.list-only == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查部署密钥
+        id: guard
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"
@@ -45,13 +164,7 @@ jobs:
         if: steps.guard.outputs.skip != '1'
         uses: actions/checkout@v4
 
-      - name: 安装 Node.js
-        if: steps.guard.outputs.skip != '1'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: 执行回退
+      - name: 切流量
         if: steps.guard.outputs.skip != '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -59,14 +172,16 @@ jobs:
           TARGET: ${{ inputs.version-id }}
         run: |
           if [ -n "$TARGET" ]; then
-            echo "回退到指定版本：$TARGET"
-            npx --yes wrangler@4 rollback "$TARGET" --name moontv-plus --message "Actions 手动回退到 $TARGET" -y
+            echo "切流量到指定版本：$TARGET"
+            npx --yes wrangler@4 rollback "$TARGET" --name moontv-plus --message "Actions 手动切到 $TARGET" -y
+            echo "### 已切流量到 \`$TARGET\`" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "回退到上一个版本"
-            npx --yes wrangler@4 rollback --name moontv-plus --message "Actions 手动回退上一版本" -y
+            echo "切流量到上一个版本"
+            npx --yes wrangler@4 rollback --name moontv-plus --message "Actions 手动切回上一版本" -y
+            echo "### 已切流量到上一版本" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: 提醒
         if: steps.guard.outputs.skip != '1'
         run: |
-          echo "::notice title=回退完成::线上已切回旧版本，但仓库代码未回退。请 git revert 出问题的那笔提交，否则下次 push 会重新部署坏版本。"
+          echo "::notice title=切换完成::线上流量已切回旧版本，仓库代码没变。要连代码一起退，用 commit 那条路重建。"
