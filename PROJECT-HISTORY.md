@@ -645,3 +645,20 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **验证**：公开仓 Actions 构建 3 分 16 秒成功，部署版本 `c00b46db-d13d-4c33-82d5-a5470570ee52`；私有仓对应工作流显示 skipped；两边 HEAD 均为 `651a9bc`；`/login` 200。
 - **待改进**：`PRIVATE_SYNC_TOKEN` 目前复用 gh CLI 的 OAuth 令牌（`gho_`），作用域覆盖账号下所有仓库，建议后续换成只对 `nova-moontv` 有 Contents 读写权限的细粒度 PAT。
 - **反向同步（同日补）**：新增 `.github/workflows/mirror-to-public.yml`，私有仓被直接改动时把 `main` 快进推回公开仓，两个仓从此双向自动对齐。私有仓密钥 `PUBLIC_SYNC_TOKEN`，只做快进、分叉直接报红不强推。
+
+## 2026-12-13 部署文档对齐新架构（本条为当前停止点）
+
+- **`docs/cloudflare-deploy.md` 按「从零装机」重写定位**：日常更新不再走它，`main` 一 push 自动部署；文档只管新账号/新库/新 Worker 的装机全流程。
+  - 明确两条工作流分工：`Deploy to Cloudflare`＝装机专用（建 15 张表、补站长行、改库 ID、写 `[vars]`，手动触发）；`自动部署（main 分支）`＝日常更新（只构建+部署，只认两个 CF 密钥，不碰库和配置）。
+  - 第一节补「两个 GitHub 仓」对照表（部署仓公开、镜像仓私有）。
+  - 第五节 Secrets 加分工说明：装机要全 6 个，日常只要 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`。
+  - 第七节改为「装机这一把必须手动」，并解释新库直接上自动部署会因缺表/缺站长行导致一登录就写不进去。
+  - **新增“装机后把真实 Database ID 写回仓库 `wrangler.toml`”一节**：工作流只在构建临时目录替换 ID，不提交回仓库，不写回会导致后续自动部署连错库。
+  - 第十三节日常维护从「去点 Run workflow」改为 push 自动部署，并警告手动跑装机工作流会按 Secrets 重写 `[vars]`、空值会覆盖线上配置。
+- **`docs/server-deploy.md` 小修**：版本 1.7.0 → 1.7.1；补镜像构建时机（仅代码改动触发，纯文档不构建，产出 `latest` + `:<sha>`）；注明两仓各产一份镜像（`nova-moontv:latest` / `nova-moontv-lab:latest`），挑一个用到底别混用；升级章节补 `docker compose pull` 显示 `Image is up to date` 即镜像未重建的判别方法。其余章节原样。
+- **当前状态**：线上版本 `dbe789de-81cb-4050-836b-26e62ad647bd`，`/login` 200；两仓 `main` 同步在 `fd4f3d2` 之后的文档提交；用户决定“先这样，停”。
+- **遗留待办**：
+  1. 卡死自动换源（failover）：方案已定（见上节），一行代码未写。
+  2. 工作流瘦身：用户已把所有工作流全启用，私有仓的 `Build & Push Image`（三条）与公开仓重复构建同一份代码，私有仓计费；建议只留公开仓那套，未执行。
+  3. `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN` 目前复用 gh CLI 的 `gho_` 令牌，作用域过宽，建议换细粒度 PAT。
+  4. 画质面板「深度去块」是否恢复为独立开关或滑块（用户提过，选项 A 开关 / B 滑块，尚未选）。
