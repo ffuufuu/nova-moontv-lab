@@ -76,9 +76,11 @@
 - **播放器下方工具条开关**：后台可控制那排外部打开按钮的显隐
 - **换源三件套**：连续 2 次致命错误自动换源、记住上次成功的源（`moontv:lastGoodSource`）、换源后集号对齐不再跳集
 - **短剧竖屏模式**：短剧自动进入竖屏播放
-- **画质面板**（`src/app/api/source-probe/route.ts` + `src/lib/source-probe.ts`）：播放器设置里一个「画质」入口，点开是右侧卡片面板——清晰度（自动 / 4K / 1080P / 720P / 480P）、画面风格（原色 / 清晰 / 影院）、锐化（关 / 轻 / 标准 / 强）、深度去块。选清晰度时会先尝试切当前源的多码率档，切不了就自动换到该档码率最高的源。档位可用性由服务端探测 m3u8 得出（限 http/https、拒私网、8 秒超时）
-- **码率是实测的**：采集站的 `BANDWIDTH` 常被写死成 `8388608`（即 8.4Mbps）这种假值，所以探测会抓前 3 个分片按 `字节数×8 ÷ 时长` 算真实码率，实测优先于清单声明
-- **画质锐化**（`src/lib/cas-sharpen.ts`）：WebGL2 单 pass 对比度自适应锐化，输出保持视频原生分辨率不放大，手机也能开；只提边缘锐度、不补细节。帧耗时超预算自动关闭，跨域源读帧失败自动回退原画，与 Anime4K 超分互斥
+- **画质面板**：播放器设置里的「画面」页，玻璃卡片分五块——画质增强（关 / 轻 / 标准 / 强）、网络自适应开关、画面风格（原色 / 清晰 / 影院 / 鲜艳 / 柔和 / HDR感 六档）、画面比例（原始 / 去黑边 / 铺满）、手动微调（亮度 / 对比度 / 饱和度，−30 ~ +30，叠加在风格档之上）。另有「按住看原画」临时露出原始视频做对比
+- **网络自适应**：只看「前方缓冲秒数」，不读源也不测速。连续 6 秒低于 2 秒自动降一档增强，连续 10 秒高于 10 秒再升回，20 秒冷却、只压不升过你手选的档，状态行显示「标准→轻」
+- **画质增强链**（`src/lib/cas-sharpen.ts`）：WebGL2 单 pass，顺序是去块 → 降噪 → 亮度锐化 → 双尺度结构 → 影调曲线 → 调色。输出保持视频原生分辨率不放大，手机也能开；只把已有的边缘做实，不无中生有补细节
+- **画质链的降级与自愈**：帧耗时超预算自动关掉增强；跨域读不到帧自动退回 CSS 调色；手机切后台时 WebGL 上下文会被系统回收，丢失后所有绘制静默无效、画面永远停在最后一帧——现在监听 `webglcontextlost` 判断画面已死并静默重建整条链，外加 2.5 秒帧循环守护和回到前台的一次检查，不再需要退出重进或手动关画质；与 Anime4K 超分互斥
+- **声音面板**：人声增强（中频 +6dB + 压缩器）、音量增益（原声 / +6dB / +12dB，末端挂限幅器防破音）、音画同步（音频延后 0～2000ms，音频快于画面时用）。实现是 Web Audio，而 `createMediaElementSource` 一旦调用就不可回退——所以只在 `AudioContext` 确认 `running` 之后才接管音频，跑不起来就放弃这一轮、等下一次点击再试，否则会没声音同时画面全黑（12-14 踩过）
 - **品牌统一**：站点名、AI 人设、邮件模板等全部改为「Nova 影库」
 
 #### 版本体系
@@ -90,7 +92,7 @@
 #### 双线路部署
 
 - **Kvrocks 主站**：Docker 双容器（core + kvrocks），三条命令起站，数据全在卷里，容器随便重建
-- **Cloudflare Workers 备用线路**：`wrangler.toml` + `cloudflare-worker.ts` + `.github/workflows/cloudflare-deploy.yml`，OpenNext 打包，免费版可跑，静态资源走 Assets、数据存 D1
+- **Cloudflare Workers 备用线路**：`wrangler.toml` + `cloudflare-worker.ts` + `.github/workflows/auto-deploy.yml`（推 `main` 自动构建部署，发布源是公开仓 `nova-moontv-lab`），OpenNext 打包，免费版可跑，静态资源走 Assets、数据存 D1
 - **D1 数据同步**：`scripts/d1-export.py` / `scripts/d1-sync.py`，VPS → Cloudflare 单向灌数据，幂等、只搬四类、带结构兜底
 
 #### 上游同步工具链（历史保留）
@@ -128,6 +130,7 @@
 
 - 🔍 **多源聚合搜索**：接多个苹果CMS 采集站，一次搜索返回全源结果，默认按「标题 + 类型 + 年份」聚合成一张卡，卡内列多源
 - ▶️ **在线播放**：ArtPlayer + HLS.js，支持换源、选集、倍速、画面比例
+- 🎚 **画质 / 声音面板**：六档画面风格 + 手动微调 + 网络自适应；人声增强、音量增益、音画同步
 - 📑 **全屏选集抽屉**：腾讯视频式的右侧抽屉，4 列方块网格，按 50 集分段标签
 - 📱 **短剧竖屏模式**：短剧自动进入竖屏播放
 - 🎭 **观影室**：多人同步观影、进度同步
@@ -199,15 +202,16 @@ printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose
 
 免费版就能跑，不需要服务器。整站打成一个 Worker，静态资源走 Assets，数据存 D1。
 
-六步上线，完整流程见 **[docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)**（建库、Token 权限、Secrets、建表、报错对照、验收清单都在里面）。
+五步上线，完整流程见 **[docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)**（建库、Token 权限、Secrets、建表、报错对照、验收清单都在里面）。
 
-1. D1 → Create database，名字默认 `moontvplus`
-2. 仓库 Settings → Secrets and variables → Actions，填 6 个：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`USERNAME`、`PASSWORD`、`NEXT_PUBLIC_STORAGE_TYPE=d1`、`D1_DATABASE_ID`
-3. Actions → `Deploy to Cloudflare` → Run workflow
-4. Worker → Settings → Domains & Routes，绑自定义域名
+1. D1 → Create database，名字用 `moontv`（要和 `wrangler.toml` 里的 `database_name` 一致）
+2. 把库的 `database_id` 写回 `wrangler.toml`（当前仓库里那份就是线上在用的）
+3. 部署仓 `nova-moontv-lab` 的 Secrets 填 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；要双仓同步再各加一个 `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN`
+4. 推 `main` 即可自动部署（`自动部署（main 分支）`）；新库第一次建表可手动跑一次 `Deploy to Cloudflare` 装机工作流（会跑完 16 个迁移），之后就别再点它
+5. Worker → Settings → Domains & Routes，绑自定义域名
 
 - `D1_DATABASE_ID` **必须放 Secrets，不能放 Variables**，放错直接 `exit 1`
-- 迁移必须全跑（15 个），少 `015_add_line_and_is_invalid.sql` 就写不进播放记录
+- 迁移必须全跑（16 个），少 `015_add_line_and_is_invalid.sql` 就写不进播放记录
 - **别用后台自带的「数据导入」**，它在 Workers 上先清库再重建，失败还报成功
 
 ## 数据迁移：VPS → Cloudflare
@@ -255,10 +259,9 @@ bash scripts/d1-sync.sh --setup   # 交互式填 Token / Account ID / Database I
 
 冻结期间怎么部署：
 
-```bash
-NEXT_PUBLIC_STORAGE_TYPE=d1 BUILD_TARGET=cloudflare pnpm build:cloudflare
-wrangler deploy                    # USERNAME/PASSWORD 用加密变量，部署不会覆盖
-```
+- **日常**：改完推 `main`，`自动部署（main 分支）` 自动构建部署（`.md` 与 `docs/` 的改动不触发）
+- **手工兜底**：`NEXT_PUBLIC_STORAGE_TYPE=d1 pnpm build:cloudflare` → `wrangler deploy`
+- **回退**：Actions → `版本管理（回退 / 重建）`。勾 `list-only` 先看「最近 10 个线上版本 + 最近 10 次提交」；填 `version-id` 只切流量（秒级）；填 `commit` 按那次提交重新构建部署（真正的回代码）
 
 三个容易忘的前提（踩过两次，别再踩）：
 
@@ -282,7 +285,7 @@ wrangler deploy                    # USERNAME/PASSWORD 用加密变量，部署�
 | `docs/decisions.md` | 已否决的优化方向与理由 |
 | `sync/README.md` | 上游同步工具链说明：检测、打补丁、三方合并、重打版本号 |
 | `sync/upstream-state.json` | 当前同步基线，站内面板与 Actions 都读这份 |
-| `migrations/` | D1 表结构，共 15 个文件，**Cloudflare 上必须全跑** |
+| `migrations/` | D1 表结构，共 16 个文件，**Cloudflare 上必须全跑** |
 | `SOURCE_SCRIPT.md` | 自定义采集脚本源的写法 |
 
 ## 环境变量

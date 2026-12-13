@@ -9,7 +9,7 @@
 >
 > - **部署仓 = 公开仓 `nova-moontv-lab`**。Secrets、Actions、手动部署全部在这个仓里做；私有仓 `nova-moontv` 只做代码镜像，不部署。
 > - **两种部署工作流分工不同，不能混用：**
->   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用**。会改 `wrangler.toml` 的库 ID、跑 15 个迁移建表、补站长行、写 `[vars]`，然后部署。手动触发。
+>   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用**。会改 `wrangler.toml` 的库 ID、跑 16 个迁移建表、补站长行、写 `[vars]`，然后部署。手动触发。
 >   - `自动部署（main 分支）`：**日常更新专用**。push 就构建+部署，只认 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 两个密钥，**不跑迁移、不改配置**。
 > - **装机后必须做的一件事**：把真实的 Database ID 写进仓库的 `wrangler.toml`（第六节末有说明）。否则之后的自动部署会指向仓库里那个占位 ID，站点连错库。
 > - 两个仓的 `main` 由 `mirror-to-private.yml` / `mirror-to-public.yml` 双向对齐，往任一仓提交都会同步。
@@ -30,8 +30,8 @@ GitHub Actions（构建 + 部署）
         ├── pnpm install / @opennextjs/cloudflare build
         │        └── 产物 .open-next/（9.5 MiB 未压缩 / 2.37 MiB gzip）
         │
-        ├── wrangler d1 execute（跑 15 个迁移建表）
-        │        └── Cloudflare D1（moontvplus）
+        ├── wrangler d1 execute（跑 16 个迁移建表）
+        │        └── Cloudflare D1（moontv）
         │
         └── wrangler deploy
                  └── Cloudflare Worker（moontv-plus）
@@ -51,7 +51,7 @@ GitHub Actions（构建 + 部署）
 
 | 东西 | 名字 | 作用 |
 |---|---|---|
-| D1 数据库 | `moontvplus` | 用户、播放记录、收藏、配置 |
+| D1 数据库 | `moontv` | 用户、播放记录、收藏、配置 |
 | Worker | `moontv-plus` | 整个站点 |
 | Durable Object | `WatchRoomHub` | 观影室（在 wrangler.toml 里声明，deploy 时自动建） |
 
@@ -70,7 +70,7 @@ GitHub Actions（构建 + 部署）
 
 **路径**：Cloudflare Dashboard → 左侧「存储和数据库」→「D1 SQLite 数据库」→「创建数据库」
 
-- 名字填 `moontvplus`（要和 `wrangler.toml` 里的 `database_name` 一致，不一致也能跑，但迁移步骤会按 toml 里的名字去找库）
+- 名字填 `moontv`（要和 `wrangler.toml` 里的 `database_name` 一致，不一致也能跑，但迁移步骤会按 toml 里的名字去找库）
 - 如果你看到「位置 / Location」选项：**选亚太（APAC）或东南亚**，别选北美
 
 > ⚠️ **这条很关键**：D1 的位置在创建时定死，之后不能迁移。建在北美的话，每次查询都要跨太平洋一个来回，光网络就是 150ms 起步 —— 这是后面首页 0.84 秒的主要来源之一。
@@ -80,7 +80,7 @@ GitHub Actions（构建 + 部署）
 建完在概览页记下两个东西：
 
 - **Database ID**（一串 UUID，`xxxxxxxx-xxxx-...`）—— 后面填 `D1_DATABASE_ID`
-- **Database Name**（`moontvplus`）
+- **Database Name**（`moontv`）
 
 ## 四、第二步：创建 API Token
 
@@ -147,13 +147,13 @@ WATCH_ROOM_ENABLED=false
 
 ### 方式 A：交给工作流（推荐）
 
-工作流里的 `Run D1 Database Migrations` 步骤会**自动遍历 `migrations/*.sql` 全部 15 个文件**执行，单条失败会打警告并继续（已执行过的迁移重复跑会报 duplicate，属正常）。
+工作流里的 `Run D1 Database Migrations` 步骤会**自动遍历 `migrations/*.sql` 全部 16 个文件**执行，单条失败会打警告并继续（已执行过的迁移重复跑会报 duplicate，属正常）。
 
-所以这一节你什么都不用做 —— 但要确认这一步骤在日志里**真的跑完了 15 个文件**，见第七节。
+所以这一节你什么都不用做 —— 但要确认这一步骤在日志里**真的跑完了 16 个文件**，见第七节。
 
 ### 方式 B：手工建（工作流没跑的时候）
 
-D1 控制台里逐个粘贴 `migrations/` 下的 15 个文件。**一个都不能漏**，尤其 `015_add_line_and_is_invalid.sql`。
+D1 控制台里逐个粘贴 `migrations/` 下的 16 个文件。**一个都不能漏**，尤其 `015_add_line_and_is_invalid.sql`。
 
 漏了会怎样：播放能看，但进度留不住、首页「继续观看」永远空、手机端「显示一下就没了」。
 
@@ -211,7 +211,7 @@ VALUES ('你的站长用户名', '', 'owner', 0, 0);
 | 6 | **Configure D1 Database** | `D1 Database ID replaced successfully` | `d1 but D1_DATABASE_ID secret not set` = 没填或填错位置 |
 | 7 | Update wrangler.toml | 结尾打印完整 toml，末尾是 `[vars]` 段 | 出现 `⚠️ 跳过已存在的键` 是正常的（防重复） |
 | 8 | Build for Cloudflare | 2-4 分钟，最后有 `.open-next` 产物 | 报 `Could not resolve` = 依赖问题 |
-| 9 | Run D1 Database Migrations | 15 个 `Executing migration:` | 一条都没打印 = 存储类型不是 d1 |
+| 9 | Run D1 Database Migrations | 16 个 `Executing migration:` | 一条都没打印 = 存储类型不是 d1 |
 | 10 | **Ensure owner user row** | `✅ 站长行就绪: 你的用户名` | 权限不足 |
 | 11 | Deploy to Cloudflare | 结尾给出 Worker URL | — |
 
@@ -379,7 +379,7 @@ D1 控制台直接执行 SQL，或者用仓库里的脚本：
 bash scripts/d1-export.sh
 
 # 灌进 D1（本地有 node 环境）
-npx wrangler d1 execute moontvplus --remote --file=d1-seed.sql
+npx wrangler d1 execute moontv --remote --file=d1-seed.sql
 ```
 
 或者上传文件：D1 → 概览 → Import into database。
@@ -403,7 +403,7 @@ Workers & Pages → `moontv-plus` → Logs → 实时日志。**排查写入失�
 | 项 | 上游 README | 我们这套 |
 |---|---|---|
 | 存储 | 推荐 Upstash Redis | **D1**（少注册一个账号，额度更宽） |
-| 建表 | **没写这一步** | 工作流自动跑 15 个迁移，手工建库必须自己跑 |
+| 建表 | **没写这一步** | 工作流自动跑 16 个迁移，手工建库必须自己跑 |
 | 站长记录 | 没提 | 必须有 `users` 行，否则外键全挂 |
 | 变量去重 | 没处理 | 已有同名键会跳过，不会 TOML 重复 |
 | 库名 | 硬编码 | 从 `wrangler.toml` 动态读 |
