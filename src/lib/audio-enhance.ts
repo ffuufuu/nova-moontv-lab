@@ -1,9 +1,12 @@
 // 声音增强：人声提亮 + 音量增益
 //
 // 用 Web Audio 在客户端处理 <video> 的音频，不依赖任何服务端能力。
-// 链路：source → 高通(去闷声) → 中频 peaking(提人声) → 压缩器(抬平均音量) → gain → 输出
+// 链路：source → 高通(去闷声) → 中频 peaking(提人声) → 延时 → 压缩 → gain → 限幅 → 输出
 //
-// 注意：createMediaElementSource 只能对同一个 video 调一次，所以按元素缓存。
+// ⚠️ 关键约束：createMediaElementSource 只能对同一个 video 调一次，而且一旦调用，
+// 这个元素的音频就永久交给 Web Audio（没有任何 API 能还回原生输出）。
+// 如果此时 AudioContext 处于 suspended，结果就是「没声音 + 视频解码被拖停 + 画面全黑」，
+// 只有刷新页面才能恢复。所以必须**先确认上下文真的在 running，才允许接管音频**。
 
 export interface AudioEnhanceOptions {
   /** 提人声：中频 +6dB，同时打开压缩器 */
@@ -40,87 +43,125 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
   let delayNode: DelayNode | null = null;
   let gainNode: GainNode | null = null;
   let limiter: DynamicsCompressorNode | null = null;
+  let creating: Promise<boolean> | null = null;
   let resumeIfNeeded = () => undefined as void;
 
-  const ensureGraph = (): boolean => {
+  // 建图：先把上下文跑到 running，确认成功后才接管 video 的音频
+  const ensureGraph = async (): Promise<boolean> => {
     if (ctx) return true;
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!Ctor) return false;
+    if (creating) return creating;
 
-    try {
-      ctx = new Ctor();
-      source = ctx.createMediaElementSource(video);
-      highpass = ctx.createBiquadFilter();
-      highpass.type = 'highpass';
-      highpass.frequency.value = 20;
-      highpass.Q.value = 0.7;
+    creating = (async () => {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!Ctor) return false;
 
-      presence = ctx.createBiquadFilter();
-      presence.type = 'peaking';
-      presence.frequency.value = 2600;
-      presence.Q.value = 1.1;
-      presence.gain.value = 0;
+      let next: AudioContext | null = null;
+      try {
+        next = new Ctor();
+        if ((next.state as string) !== 'running') {
+          try {
+            await next.resume();
+          } catch {
+            /* 下面统一判定 */
+          }
+        }
+        // 没跑到 running 就彻底放弃：宁可这次不增强，也不能把音频接管到死上下文里
+        if ((next.state as string) !== 'running') {
+          try {
+            void next.close();
+          } catch {
+            /* ignore */
+          }
+          return false;
+        }
 
-      compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -22;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 3;
-      compressor.attack.value = 0.004;
-      compressor.release.value = 0.25;
+        ctx = next;
+        source = ctx.createMediaElementSource(video);
 
-      delayNode = ctx.createDelay(2.5);
-      delayNode.delayTime.value = 0;
+        highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 20;
+        highpass.Q.value = 0.7;
 
-      gainNode = ctx.createGain();
-      gainNode.gain.value = 1;
+        presence = ctx.createBiquadFilter();
+        presence.type = 'peaking';
+        presence.frequency.value = 2600;
+        presence.Q.value = 1.1;
+        presence.gain.value = 0;
 
-      // 末尾限幅：增益拉到 +12dB 时兜住爆音
-      limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -3;
-      limiter.knee.value = 0;
-      limiter.ratio.value = 20;
-      limiter.attack.value = 0.002;
-      limiter.release.value = 0.12;
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -22;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 3;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.25;
 
-      source.connect(highpass);
-      highpass.connect(presence);
-      presence.connect(delayNode);
-      delayNode.connect(compressor);
-      compressor.connect(gainNode);
-      gainNode.connect(limiter);
-      limiter.connect(ctx.destination);
+        delayNode = ctx.createDelay(2.5);
+        delayNode.delayTime.value = 0;
 
-      // 被系统打断后必须无条件恢复：切后台时上下文会被 suspend，
-      // 而 video 往往同时被连带卡住（paused=true），此时若还要求「正在播」才 resume，
-      // 就会永远停在死锁状态——表现是画面/声音一起卡死，只有重新点一次增益才好。
-      resumeIfNeeded = () => {
-        if (!ctx) return;
-        if ((ctx.state as string) === 'running') return;
-        if (typeof document !== 'undefined' && document.hidden) return;
-        void ctx.resume().catch(() => undefined);
-      };
-      ctx.addEventListener?.('statechange', resumeIfNeeded);
-      if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => {
-          if (document.hidden) return;
-          resumeIfNeeded();
-          window.setTimeout(resumeIfNeeded, 300);
-        });
+        gainNode = ctx.createGain();
+        gainNode.gain.value = 1;
+
+        // 末尾限幅：增益拉到 +12dB 时兜住爆音
+        limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -3;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+
+        source.connect(highpass);
+        highpass.connect(presence);
+        presence.connect(delayNode);
+        delayNode.connect(compressor);
+        compressor.connect(gainNode);
+        gainNode.connect(limiter);
+        limiter.connect(ctx.destination);
+
+        resumeIfNeeded = () => {
+          if (!ctx) return;
+          if ((ctx.state as string) === 'running') return;
+          if (typeof document !== 'undefined' && document.hidden) return;
+          void ctx.resume().catch(() => undefined);
+        };
+        ctx.addEventListener?.('statechange', resumeIfNeeded);
+        if (typeof document !== 'undefined') {
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            resumeIfNeeded();
+            window.setTimeout(resumeIfNeeded, 300);
+          });
+        }
+        return true;
+      } catch (err) {
+        console.warn('声音增强初始化失败:', err);
+        try {
+          source?.disconnect();
+        } catch {
+          /* ignore */
+        }
+        try {
+          void next?.close();
+        } catch {
+          /* ignore */
+        }
+        ctx = null;
+        source = null;
+        return false;
       }
-      return true;
-    } catch (err) {
-      console.warn('声音增强初始化失败:', err);
-      ctx = null;
-      return false;
-    }
+    })();
+
+    const ok = await creating;
+    if (!ok) creating = null;
+    return ok;
   };
 
   const enhancer: AudioEnhancer = {
     apply: async ({ voice, gainDb, delayMs = 0 }) => {
-      if (!ensureGraph() || !ctx) return false;
+      if (!(await ensureGraph()) || !ctx) return false;
       if (!highpass || !presence || !compressor || !gainNode || !delayNode)
         return false;
 
@@ -152,7 +193,7 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
         compressor.ratio.value = 1;
       }
 
-      return ctx.state === 'running';
+      return (ctx.state as string) === 'running';
     },
     isReady: () => !!ctx,
     nudge: () => resumeIfNeeded(),
@@ -177,6 +218,7 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       delayNode = null;
       gainNode = null;
       limiter = null;
+      creating = null;
     },
   };
 

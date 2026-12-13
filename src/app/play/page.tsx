@@ -2830,7 +2830,7 @@ function PlayPageClient() {
     });
     audioEnhancerReadyRef.current = ok;
     if (!ok && artPlayerRef.current) {
-      artPlayerRef.current.notice.show = '声音增强未能启动，请再点一次';
+      artPlayerRef.current.notice.show = '点一下画面即可启用声音增强';
     }
   };
 
@@ -5609,6 +5609,26 @@ function PlayPageClient() {
     tuneActive(pictureTuneRef.current);
 
   // 把面板上的选择同步到渲染器：没有就建，有就只改 uniform
+  // 首次用户手势后补启用：页面刚打开时浏览器不允许建 AudioContext（会停在 suspended），
+  // 这时宁可不接管音频也不要让视频卡死，等用户第一次点屏幕再补上。
+  useEffect(() => {
+    const tryApply = () => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!video || audioEnhancerReadyRef.current) return;
+      if (!audioVoiceRef.current && audioGainRef.current === 0 && audioOffsetRef.current === 0) {
+        return;
+      }
+      void syncAudioEnhance();
+    };
+    document.addEventListener('pointerdown', tryApply);
+    document.addEventListener('touchend', tryApply);
+    return () => {
+      document.removeEventListener('pointerdown', tryApply);
+      document.removeEventListener('touchend', tryApply);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // 音频上下文守护：切后台返回、或系统把上下文打断后，主动救回来。
   // 之前的表现是「音量增益开着时切后台回来画面和声音一起卡死，把增益调回原声才恢复」。
   useEffect(() => {
