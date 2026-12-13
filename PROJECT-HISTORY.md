@@ -631,3 +631,16 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **不改源**：自适应只改 shader 参数，不换源、不黑屏；关开关立即把实际档位拉回用户选的那档。状态行显示成 `1080P · 标准→轻 · 处理中 3.1ms`，降档/回升会弹一次 notice。
 - 开关存 `adaptive_quality`，默认开。
 - 部署 `942e1cf8-bfd7-43ba-ade6-d41f2e93da72`（提交 `1e1bbe4`），`/login` 200。
+
+## 2026-12-13 CI 迁移：公开仓部署 + 私有仓镜像
+
+- **背景**：Cloudflare 的「连接到仓库」对私有仓反复报「由于发生内部错误，无法提交表单」，冒烟几轮无解。改为走 GitHub Actions。
+- **架构调整**：`nova-moontv-lab`（公开）成为唯一改动入口与部署源；`nova-moontv`（私有）降级为镜像。
+  - `.github/workflows/auto-deploy.yml` 加 `if: github.repository == 'ffuufuu/nova-moontv-lab'`，私有仓只跳过不部署，避免同一提交被两边各部署一次。
+  - 新增 `.github/workflows/mirror-to-private.yml`：公开仓 push 后把同一提交推回私有仓，保证两边 HEAD 一致；同样用仓库名判断，私有仓内不执行。
+- **踩到两个坑**：
+  1. `PRIVATE_SYNC_TOKEN` 带尾随换行 → `fatal: credential url cannot be parsed`，工作流里用 `tr -d '\r\n[:space:]'` 清掉。
+  2. `actions/checkout` 会写死 `http.https://github.com/.extraheader`，优先级高于 URL 里的凭据，导致拿公开仓的工作流令牌去推私有仓、报 `Repository not found`。推之前必须 `git config --local --unset-all http.https://github.com/.extraheader`。
+- **仓库密钥**（公开仓）：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`PRIVATE_SYNC_TOKEN`。私有仓原有的部署密钥保留但已不触发部署。
+- **验证**：公开仓 Actions 构建 3 分 16 秒成功，部署版本 `c00b46db-d13d-4c33-82d5-a5470570ee52`；私有仓对应工作流显示 skipped；两边 HEAD 均为 `651a9bc`；`/login` 200。
+- **待改进**：`PRIVATE_SYNC_TOKEN` 目前复用 gh CLI 的 OAuth 令牌（`gho_`），作用域覆盖账号下所有仓库，建议后续换成只对 `nova-moontv` 有 Contents 读写权限的细粒度 PAT。
