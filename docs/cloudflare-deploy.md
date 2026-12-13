@@ -5,10 +5,15 @@
 
 > **2026-12-13 现状补充（先看这段，再往下走）**
 >
-> - **日常更新不再用这份文档**。现在 `main` 一push，公开仓 `nova-moontv-lab` 的「自动部署（main 分支）」会自己构建+部署；私有仓 `nova-moontv` 只做镜像、不部署。本文档里的 `Deploy to Cloudflare` 是**从零重装/手工兜底**用的，手动触发、不自动跑。
-> - 仓库名对不上时按这个规则换：**部署相关一律在公开仓 `nova-moontv-lab` 配置**（Secrets 也配在它上面）；私有仓只保留代码。
-> - 下文出现的 `ffuufuu/nova-moontv`，做“从零重装”时替换成你实际要部署的那个仓库即可，其余步骤不变。
-> - 两仓同步由 `mirror-to-private.yml` / `mirror-to-public.yml` 负责，往任一仓提交都会对齐 `main`。
+> **这份文档定位：从零装机（新账号、新库、新 Worker）的全部步骤。** 装机完成后，日常更新不需要再走这里，`main` 一 push 就会自动部署。
+>
+> - **部署仓 = 公开仓 `nova-moontv-lab`**。Secrets、Actions、手动部署全部在这个仓里做；私有仓 `nova-moontv` 只做代码镜像，不部署。
+> - **两种部署工作流分工不同，不能混用：**
+>   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用**。会改 `wrangler.toml` 的库 ID、跑 15 个迁移建表、补站长行、写 `[vars]`，然后部署。手动触发。
+>   - `自动部署（main 分支）`：**日常更新专用**。push 就构建+部署，只认 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 两个密钥，**不跑迁移、不改配置**。
+> - **装机后必须做的一件事**：把真实的 Database ID 写进仓库的 `wrangler.toml`（第六节末有说明）。否则之后的自动部署会指向仓库里那个占位 ID，站点连错库。
+> - 两个仓的 `main` 由 `mirror-to-private.yml` / `mirror-to-public.yml` 双向对齐，往任一仓提交都会同步。
+> - 下文出现的 `ffuufuu/nova-moontv`，一律按你实际部署的仓库理解；还没建仓的话建议先建公开仓，再按第一节的目录结构放代码。
 
 ## 两种用法
 
@@ -35,6 +40,13 @@ GitHub Actions（构建 + 部署）
                           └── 定时任务 → cron 0 1 * * *
 ```
 
+两个 GitHub 仓（装机只需要第一个）：
+
+| 角色 | 仓库 | 干什么 |
+|---|---|---|
+| 部署仓 | `nova-moontv-lab`（公开） | 配 Secrets、跑工作流、构建部署 |
+| 镜像仓 | `nova-moontv`（私有，可选） | 只存代码，不部署，由工作流自动同步 |
+
 三个 Cloudflare 侧的东西：
 
 | 东西 | 名字 | 作用 |
@@ -46,7 +58,7 @@ GitHub Actions（构建 + 部署）
 ## 二、开始前需要准备的
 
 - Cloudflare 账号（免费版够）
-- 仓库已 fork / 已是自己的（`ffuufuu/nova-moontv`）
+- 仓库已 fork / 是自己可控的，**建议用公开仓作为部署仓**（公开仓连 Actions 没有私有仓那套授权坑）
 - 能进 GitHub 仓库的 Settings
 - 站长用户名和密码（自己想好，后面要填进 Secrets）
 
@@ -88,7 +100,13 @@ GitHub Actions（构建 + 部署）
 
 ## 五、第三步：填 GitHub Secrets
 
-**路径**：仓库 → Settings → Secrets and variables → Actions → 「New repository secret」
+**路径**：**部署仓**（`nova-moontv-lab`）→ Settings → Secrets and variables → Actions → 「New repository secret」
+
+> 两条工作流用的密钥不是同一套，别混：
+> - **装机（`Deploy to Cloudflare`）** 要下面「必须填的 6 个」全套，缺一个就 `exit 1`
+> - **日常自动部署** 只要 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`，其余用不上
+>
+> 装完机后六个都留着没坏处，自动部署只读它需要的两个。
 
 ### 必须填的 6 个
 
@@ -171,11 +189,13 @@ VALUES ('你的站长用户名', '', 'owner', 0, 0);
 >
 > 工作流里的 `Ensure owner user row (D1 foreign key target)` 步骤会自动补这行，手工建库的话要自己做一次。
 
-## 七、第五步：触发部署
+## 七、第五步：触发部署（装机这一把必须手动）
 
-**路径**：仓库 → Actions → 左侧 `Deploy to Cloudflare` → 右侧「Run workflow」→ 选 `main` →「Run workflow」
+**路径**：部署仓 → Actions → 左侧 `Deploy to Cloudflare` → 右侧「Run workflow」→ 选 `main` →「Run workflow」
 
-工作流只有手动触发（`workflow_dispatch`），推代码不会自动部署。
+这一条是装机专用、**只能手动触发**，push 代码不会跑它。日常更新由另一条 `自动部署（main 分支）` 负责，push 就部署，不用点。
+
+> **为什么装机不能用自动部署那条**：它只做「构建 + `wrangler deploy`」，不建表、不改库 ID、不补站长行。新库是空的，直接部署上去站点能开、但一登录就写不进去（外键失败）。
 
 ### 九个步骤，各自该看到什么
 
@@ -201,6 +221,16 @@ VALUES ('你的站长用户名', '', 'owner', 0, 0);
 Deployed moontv-plus triggers
 https://moontv-plus.<你的子域>.workers.dev
 ```
+
+### 装机成功后：把真实库 ID 写回仓库
+
+工作流里的 `Configure D1 Database in wrangler.toml` 只在**构建的临时目录**里替换 ID，不会提交回仓库。所以装机完成后要手动做一次：
+
+1. 打开部署仓的 `wrangler.toml`
+2. 找到 `[[d1_databases]]` 段，把 `database_id = "..."` 改成你在第三节记下的真实 ID
+3. 提交到 `main`
+
+不做会怎样：手动装机那次是好的，但之后的自动部署会按仓库里的旧 ID 去找库，轻则查不到数据，重则部署到一个不存在的绑定上。
 
 ### 耗时参考
 
@@ -323,11 +353,15 @@ Cloudflare 免费额度：
 
 ### 改了代码要重新上线
 
-1. 推代码到 `main`
-2. Actions → `Deploy to Cloudflare` → Run workflow
-3. 等 3-5 分钟
+1. 推代码到 `main`（部署仓或镜像仓都行，会自动同步）
+2. 等 `自动部署（main 分支）` 跑完，约 3 分钟
 
-工作流不会自动触发，别指望推代码就上线。
+不用点任何按钮。只有两种情况才回去手动跑 `Deploy to Cloudflare`：
+
+- 新加了 `migrations/*.sql`，需要建表或改表
+- 改了 `INIT_CONFIG` 这类会被写进 `[vars]` 的密钥
+
+⚠️ 手动跑 `Deploy to Cloudflare` 会按 Secrets 重写 `wrangler.toml` 的 `[vars]`，**Secrets 里空着的项会被写成空值**。所以只有装机或确实要改配置时才点它，日常更新千万别点。
 
 ### 改站点配置
 
