@@ -2227,10 +2227,6 @@ function PlayPageClient() {
   const retryCountRef = useRef(0); // 重试计数
   const hlsFailCountRef = useRef(0); // 本次播放会话内的致命错误计数
   const autoSwitchedRef = useRef(false); // 本次播放是否已自动换过源
-  const hlsSourceUrlRef = useRef<string>(''); // 当前 hls 实例加载的 m3u8 地址（卡死自救原地重载用）
-  const hlsLibRef = useRef<any>(null); // hls.js 模块引用（自救时取事件名，避免重复 import）
-  // 播放卡死自救：只重载当前进度，不换源。lastTime 为上次检查的播放位置
-  const stallGuardRef = useRef({ lastTime: -1, stillMs: 0, tries: 0 });
   const lastRefreshTimeRef = useRef(0); // 上次刷新时间
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null); // 14分钟定时器
   const currentXiaoyaUrlRef = useRef<string>(''); // 当前xiaoya原始URL（用于刷新）
@@ -5825,109 +5821,6 @@ function PlayPageClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 播放卡死自救：播放中位置长时间不推进 + 缓冲不足时，先原地重载当前进度，
-  // 还不行就用同一个地址重建 HLS（等价于「退出重进」），不换源、不动播放记录。
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const { video, hls } = getPlaybackMedia();
-      const guard = stallGuardRef.current;
-      if (!video) return;
-
-      if (video.paused || video.ended) {
-        guard.lastTime = video.currentTime;
-        guard.stillMs = 0;
-        return;
-      }
-
-      const now = video.currentTime;
-      if (guard.lastTime < 0) {
-        guard.lastTime = now;
-        return;
-      }
-
-      const progressed = Math.abs(now - guard.lastTime) > 0.25;
-      guard.lastTime = now;
-
-      if (progressed) {
-        guard.stillMs = 0;
-        guard.tries = 0;
-        return;
-      }
-
-      // 刚开始播（ct≈0）时不介入：交给 hls 自己的超时逻辑
-      if (now < 3 || video.seeking) {
-        guard.stillMs = 0;
-        return;
-      }
-
-      guard.stillMs += 2000;
-      if (guard.stillMs < 12000) return;
-      if (video.readyState >= 3) {
-        guard.stillMs = 0;
-        return;
-      }
-      if (!hls || typeof hls.startLoad !== 'function') return;
-      if (guard.tries >= 2) return;
-
-      if (guard.tries === 0) {
-        guard.tries = 1;
-        guard.stillMs = 0;
-        try {
-          hls.stopLoad();
-          hls.startLoad(now);
-        } catch {
-          /* ignore */
-        }
-        if (artPlayerRef.current) {
-          artPlayerRef.current.notice.show = '播放卡住了，正在重载当前进度…';
-        }
-        return;
-      }
-
-      // 第二次仍是死的：用同一个地址重建播放器内核，再跳回原位置
-      const url = hlsSourceUrlRef.current;
-      const position = now;
-      guard.tries = 2;
-      guard.stillMs = 0;
-      if (!url) return;
-      try {
-        hls.stopLoad();
-        hls.detachMedia();
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        const Events = hlsLibRef.current?.Events;
-        const onParsed = () => {
-          try {
-            hls.off(Events.MANIFEST_PARSED, onParsed);
-          } catch {
-            /* ignore */
-          }
-          try {
-            video.currentTime = position;
-            video.play().catch(() => undefined);
-          } catch {
-            /* ignore */
-          }
-        };
-        if (Events) hls.on(Events.MANIFEST_PARSED, onParsed);
-        if (artPlayerRef.current) {
-          artPlayerRef.current.notice.show = '播放已自动恢复';
-        }
-      } catch {
-        /* ignore */
-      }
-    }, 2000);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 换集/换源后重置自救计数，避免上一集的判定串到新一集
-  useEffect(() => {
-    stallGuardRef.current.lastTime = -1;
-    stallGuardRef.current.stillMs = 0;
-    stallGuardRef.current.tries = 0;
-  }, [currentSource, currentId, currentEpisodeIndex]);
-
   // 跳过片头片尾配置相关函数
   const handleSkipConfigChange = async (newConfig: {
     enable: boolean;
@@ -8735,9 +8628,8 @@ function PlayPageClient() {
 
                 /* 画质相关：不按播放器尺寸限制可选码率档位 */
                 capLevelToPlayerSize: false,
-                // 初始带宽估计偏保守：宁可起播低一档再往上爬，
-                // 也别让慢网先按 4Mbps 拉一个大分片卡在那儿。
-                abrEwmaDefaultEstimate: 1200000,
+                // 初始带宽估计给高一点，避免起播先落低清再往上爬
+                abrEwmaDefaultEstimate: 4000000,
 
                 /* 缓冲/内存相关 - 根据用户设置的缓冲策略动态调整 */
                 maxBufferLength: bufferConfig.maxBufferLength, // 前向缓冲长度
@@ -8775,8 +8667,6 @@ function PlayPageClient() {
               // 先暴露真实 m3u8 source，供浏览器的投屏/外部播放器在
               // hls.js 将 video.currentSrc 切换为 blob: URL 前完成识别。
               video.hls = hls;
-              hlsSourceUrlRef.current = url;
-              hlsLibRef.current = Hls;
               ensureVideoSource(video, url);
               hls.loadSource(url);
               hls.attachMedia(video);
@@ -8824,12 +8714,23 @@ function PlayPageClient() {
                       return false;
                     }
                   };
-                  // 起播档位交给 ABR 自己决定：强制最高档在慢网/跨境源上会长时间
-                  // 拉不到分片，表现就是「画面卡住、时间不动」。
                   if (levels.length > 0) {
+                    let bestIdx = 0;
+                    let bestScore = -1;
+                    levels.forEach((level, idx) => {
+                      const bitrate = Number(level?.bitrate) || 0;
+                      const codec = String(level?.videoCodec || level?.attrs?.CODECS || '').toLowerCase();
+                      let bonus = 1;
+                      if (/hvc1|hev1/.test(codec) && canPlayCodec('hvc1.1.6.L93.B0')) bonus = 1.15;
+                      else if (/av01/.test(codec) && canPlayCodec('av01.0.08M.08')) bonus = 1.2;
+                      const score = bitrate * bonus;
+                      if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = idx;
+                      }
+                    });
                     try {
-                      (hls as any).startLevel = -1;
-                      (hls as any).nextLevel = -1;
+                      (hls as any).startLevel = bestIdx;
                     } catch {
                       /* ignore */
                     }
