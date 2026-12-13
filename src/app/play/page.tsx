@@ -5609,6 +5609,29 @@ function PlayPageClient() {
     tuneActive(pictureTuneRef.current);
 
   // 把面板上的选择同步到渲染器：没有就建，有就只改 uniform
+  // 音频上下文守护：切后台返回、或系统把上下文打断后，主动救回来。
+  // 之前的表现是「音量增益开着时切后台回来画面和声音一起卡死，把增益调回原声才恢复」。
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!video || document.hidden) return;
+      if (!audioEnhancerReadyRef.current) return;
+      getAudioEnhancer(video).nudge();
+    }, 4000);
+    const onVisibilityChange = () => {
+      if (document.hidden) return;
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!video || !audioEnhancerReadyRef.current) return;
+      getAudioEnhancer(video).nudge();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // 帧循环守护：画面 2.5 秒没更新（或上下文已丢失）就重建画质链
   useEffect(() => {
     initPictureChainRef.current = initPictureChain;

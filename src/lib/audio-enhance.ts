@@ -19,6 +19,8 @@ export interface AudioEnhancer {
   apply: (options: AudioEnhanceOptions) => Promise<boolean>;
   /** 当前是否已建图 */
   isReady: () => boolean;
+  /** 主动检查并恢复被系统打断的音频上下文（页面可见时才动） */
+  nudge: () => void;
   dispose: () => void;
 }
 
@@ -38,6 +40,7 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
   let delayNode: DelayNode | null = null;
   let gainNode: GainNode | null = null;
   let limiter: DynamicsCompressorNode | null = null;
+  let resumeIfNeeded = () => undefined as void;
 
   const ensureGraph = (): boolean => {
     if (ctx) return true;
@@ -90,12 +93,23 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       gainNode.connect(limiter);
       limiter.connect(ctx.destination);
 
-      // iOS 上被系统打断后要能自己恢复
-      ctx.addEventListener?.('statechange', () => {
-        if (ctx && ctx.state === 'suspended' && !video.paused) {
-          void ctx.resume().catch(() => undefined);
-        }
-      });
+      // 被系统打断后必须无条件恢复：切后台时上下文会被 suspend，
+      // 而 video 往往同时被连带卡住（paused=true），此时若还要求「正在播」才 resume，
+      // 就会永远停在死锁状态——表现是画面/声音一起卡死，只有重新点一次增益才好。
+      resumeIfNeeded = () => {
+        if (!ctx) return;
+        if ((ctx.state as string) === 'running') return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void ctx.resume().catch(() => undefined);
+      };
+      ctx.addEventListener?.('statechange', resumeIfNeeded);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          resumeIfNeeded();
+          window.setTimeout(resumeIfNeeded, 300);
+        });
+      }
       return true;
     } catch (err) {
       console.warn('声音增强初始化失败:', err);
@@ -110,7 +124,7 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       if (!highpass || !presence || !compressor || !gainNode || !delayNode)
         return false;
 
-      if (ctx.state === 'suspended') {
+      if ((ctx.state as string) !== 'running') {
         try {
           await ctx.resume();
         } catch {
@@ -141,6 +155,7 @@ export function getAudioEnhancer(video: HTMLVideoElement): AudioEnhancer {
       return ctx.state === 'running';
     },
     isReady: () => !!ctx,
+    nudge: () => resumeIfNeeded(),
     dispose: () => {
       try {
         source?.disconnect();

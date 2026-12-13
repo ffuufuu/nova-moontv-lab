@@ -675,3 +675,11 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **保留状态**：走的是既有 `handleSourceChange`，进度、倍速、音量、画质档与风格、音画偏移、全屏都由原流程延续。
 - **相关状态**：`hlsInstanceRef`（自救用）、`badSourceSetRef`、`autoFailoverCountRef`、`lastFailoverAtRef`、`failoverGraceUntilRef`、`stallTicksRef`、`stallRecoverTriedRef`。
 - 本地构建通过；自动部署成功，版本 `da66feb9-a626-4493-bedf-6ef187efb639`；`/login` 200。
+
+## 2026-12-14 卡死问题真相：与换源无关，是画质画布 + 音频上下文
+
+- **经过**：用户反馈「播放卡住、必须退出重进」，一度怀疑自动换源（S1）。S1 已 `git revert`（提交 `66904fa`），回退后仍复现 → 归因不成立。随后又加过一版「卡死自救（原地重载 + 重建 HLS 内核）」，用户明确不要，已 `git revert`（提交 `3c0273b`）；核对 `git diff 1e1bbe4 HEAD -- src/` 为空，`src` 回到加 S1 之前完全一致的状态（部署 `0feb5b69`）。
+- **真因（用户自查确认）**：①画质处理链的 WebGL 上下文在手机切后台时被系统回收，丢失后所有绘制调用静默无效，canvas 永远停在最后一帧，而底下 video 其实在播——表现为「画面冻住」，手动关画质即恢复；②声音增强的 AudioContext 被系统 suspend 后，原代码的 `statechange` 处理器要求「video 未暂停」才 `resume()`，而 suspend 往往连带把 video 卡成 paused → 死锁，只有把音量增益调回「原声」触发一次 `apply()` 才恢复。
+- **修复 1（画质，提交 `a8b02df`）**：`cas-sharpen.ts` 监听 canvas 的 `webglcontextlost` / `webglcontextrestored`（lost 时 `preventDefault`），上下文丢失即判定画面已死；新增 `getLastDrawAt()` / `isContextLost()`，`drawFrame` 在上下文丢失时不再刷新绘制时间；页面侧加「帧循环守护」——画质开着、视频在播、画面 2.5 秒没更新就静默重建整条链（2.5 秒冷却、`initPictureChain(true)` 不再弹提示），并监听 `visibilitychange`，回到前台 0.7 秒内补一次检查。
+- **修复 2（音频，提交见下）**：`audio-enhance.ts` 的恢复逻辑改为无条件 `resume`（只在页面可见时执行），新增 `visibilitychange` 触发恢复、`apply()` 对任意非 `running` 状态都尝试 `resume`；控制器新增 `nudge()`，页面每 4 秒 + 回到前台各调一次，且仅在 `audioEnhancerReadyRef` 为真时执行。
+- **状态**：画质修复部署版本 `f0ac0502-6671-44cd-a47f-80a518abec36`；音频修复随本次提交部署。
