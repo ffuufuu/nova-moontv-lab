@@ -1,0 +1,50 @@
+name: 同步到私有库
+
+# 公开仓 nova-moontv-lab 作为唯一改动入口：CF 部署、网页改文件都在公开仓做，
+# 这个工作流负责把公开仓的最新 main 推回私有仓 nova-moontv，保证两边 HEAD 一致。
+# 在私有仓里不会执行（下面 if 判断仓库名），所以不会自己推自己。
+#
+# 需要 secret：PRIVATE_SYNC_TOKEN —— 对私有仓有 Contents: Read and write 权限的 PAT
+# 没配就自动跳过，不会报红。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-to-private
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: github.repository == 'ffuufuu/nova-moontv-lab'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查同步令牌
+        id: guard
+        env:
+          TOKEN: ${{ secrets.PRIVATE_SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "未配置 PRIVATE_SYNC_TOKEN，跳过同步"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 检出代码
+        if: steps.guard.outputs.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 推送到私有库
+        if: steps.guard.outputs.skip != '1'
+        env:
+          TOKEN: ${{ secrets.PRIVATE_SYNC_TOKEN }}
+        run: |
+          git push "https://x-access-token:${TOKEN}@github.com/ffuufuu/nova-moontv.git" HEAD:main
