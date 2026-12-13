@@ -2227,6 +2227,16 @@ function PlayPageClient() {
   const retryCountRef = useRef(0); // 重试计数
   const hlsFailCountRef = useRef(0); // 本次播放会话内的致命错误计数
   const autoSwitchedRef = useRef(false); // 本次播放是否已自动换过源
+  // 卡死自动兜底（stall failover）用到的状态
+  const hlsInstanceRef = useRef<any>(null); // 当前 hls 实例，卡死时先 startLoad 自救
+  const badSourceSetRef = useRef<Set<string>>(new Set()); // 本次会话内卡过/报错过的源
+  const autoFailoverCountRef = useRef(0); // 本集自动换源次数
+  const lastFailoverAtRef = useRef(0); // 上次自动换源时间，用于冷却
+  const failoverKeyRef = useRef(''); // 当前 source-id，变化即重置计数
+  const failoverGraceUntilRef = useRef(0); // 起播宽限期，避免刚加载就判卡死
+  const stallTicksRef = useRef(0); // 连续「没推进」的秒数
+  const stallRecoverTriedRef = useRef(false); // 本轮是否已尝试自救
+  const lastStallTimeRef = useRef(0); // 上一秒的 currentTime
   const lastRefreshTimeRef = useRef(0); // 上次刷新时间
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null); // 14分钟定时器
   const currentXiaoyaUrlRef = useRef<string>(''); // 当前xiaoya原始URL（用于刷新）
@@ -7012,6 +7022,134 @@ function PlayPageClient() {
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // 卡死自动兜底：源卡住不动 / HLS 连续致命错误时，自动切到下一条可用源
+  // ---------------------------------------------------------------------------
+  const tryAutoFailover = (reason: 'stall' | 'hls-error'): boolean => {
+    // 观影室房员跟随房主，不自行换源
+    if (playSync.shouldDisableControls) return false;
+    const now = Date.now();
+    if (now < failoverGraceUntilRef.current) return false;
+    if (now - lastFailoverAtRef.current < 20000) return false;
+    if (autoFailoverCountRef.current >= 2) return false;
+
+    const currentKey = `${currentSourceRef.current}-${currentIdRef.current}`;
+    const candidates = (availableSourcesRef.current || []).filter((item) => {
+      const key = `${item.source}-${item.id}`;
+      if (key === currentKey) return false;
+      if (badSourceSetRef.current.has(key)) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) {
+      if (autoFailoverCountRef.current === 0 && reason === 'stall') {
+        artPlayerRef.current &&
+          (artPlayerRef.current.notice.show =
+            '这个源卡住了，且没有其它可用源，请手动换源');
+      }
+      return false;
+    }
+
+    const next = candidates[0];
+    badSourceSetRef.current.add(currentKey);
+    autoFailoverCountRef.current += 1;
+    lastFailoverAtRef.current = now;
+    failoverGraceUntilRef.current = now + 12000;
+    stallTicksRef.current = 0;
+    stallRecoverTriedRef.current = false;
+
+    console.log(
+      `[自动换源] 原因=${reason}，${currentKey} → ${next.source}-${next.id}`
+    );
+    artPlayerRef.current &&
+      (artPlayerRef.current.notice.show = '当前源无响应，已自动切换备用源');
+
+    void handleSourceChange(
+      next.source as string,
+      String(next.id),
+      (next.title || '') as string
+    );
+    return true;
+  };
+
+  // 每 1 秒看一次 currentTime 有没有推进；不推进且缓冲区不足才计为卡住
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!video) return;
+
+      // 换剧/换集/换源后重置计数
+      const key = `${currentSourceRef.current}-${currentIdRef.current}`;
+      if (key !== failoverKeyRef.current) {
+        failoverKeyRef.current = key;
+        autoFailoverCountRef.current = 0;
+        stallTicksRef.current = 0;
+        stallRecoverTriedRef.current = false;
+        failoverGraceUntilRef.current = Date.now() + 12000;
+        lastStallTimeRef.current = video.currentTime || 0;
+        return;
+      }
+
+      if (playSync.shouldDisableControls) return;
+
+      // 暂停、播放结束、拖动、正在缓冲切档：都不判
+      if (video.paused || video.ended || video.seeking) {
+        lastStallTimeRef.current = video.currentTime || 0;
+        stallTicksRef.current = 0;
+        return;
+      }
+
+      // 缓冲健康：清零，并放开「自救已试」的标记
+      if (video.readyState >= 3) {
+        lastStallTimeRef.current = video.currentTime || 0;
+        stallTicksRef.current = 0;
+        stallRecoverTriedRef.current = false;
+        return;
+      }
+
+      const advanced =
+        Math.abs((video.currentTime || 0) - lastStallTimeRef.current) > 0.2;
+      lastStallTimeRef.current = video.currentTime || 0;
+      if (advanced) {
+        stallTicksRef.current = 0;
+        stallRecoverTriedRef.current = false;
+        return;
+      }
+
+      if (Date.now() < failoverGraceUntilRef.current) return;
+
+      stallTicksRef.current += 1;
+
+      // 第一层：卡 8 秒先自救，不换源
+      if (stallTicksRef.current >= 8 && !stallRecoverTriedRef.current) {
+        stallRecoverTriedRef.current = true;
+        stallTicksRef.current = 0;
+        const hls = hlsInstanceRef.current;
+        try {
+          hls?.startLoad?.(-1);
+        } catch {
+          /* 自救失败就等下一层 */
+        }
+        try {
+          if (video.error) hls?.recoverMediaError?.();
+        } catch {
+          /* 同上 */
+        }
+        artPlayerRef.current &&
+          (artPlayerRef.current.notice.show = '网络不稳，正在重试当前源');
+        return;
+      }
+
+      // 第二层：自救后仍卡 5 秒，才换源
+      if (stallTicksRef.current >= 5 && stallRecoverTriedRef.current) {
+        stallTicksRef.current = 0;
+        tryAutoFailover('stall');
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     document.addEventListener('keydown', handleKeyboardShortcuts);
     return () => {
@@ -8646,6 +8784,9 @@ function PlayPageClient() {
                 loader: loaderClass as any,
               });
 
+              // 暴露给卡死兜底逻辑：卡住时先 startLoad / recoverMediaError 自救
+              hlsInstanceRef.current = hls;
+
               const kickStartHlsPlayback = () => {
                 try {
                   hls.startLoad(-1);
@@ -8745,22 +8886,13 @@ function PlayPageClient() {
                 if (data.fatal) {
                   hlsFailCountRef.current += 1;
                   if (hlsFailCountRef.current >= 2 && !autoSwitchedRef.current) {
-                    const nextSource = (availableSourcesRef.current || []).find(
-                      (item) => item.source !== currentSourceRef.current
-                    );
-                    if (nextSource) {
+                    if (tryAutoFailover('hls-error')) {
                       autoSwitchedRef.current = true;
-                      console.log('[HLS] 连续失败，自动切换源:', nextSource.source, nextSource.id);
                       try {
                         hls.destroy();
                       } catch (destroyError) {
                         console.warn('[HLS] destroy failed:', destroyError);
                       }
-                      void handleSourceChange(
-                        nextSource.source as string,
-                        String(nextSource.id),
-                        (nextSource.title || '') as string
-                      );
                       return;
                     }
                   }
