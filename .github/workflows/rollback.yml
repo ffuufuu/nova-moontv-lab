@@ -1,0 +1,72 @@
+name: 回退上一版本
+
+# 线上救急闸门：把 Worker 的流量切回上一个（或指定）部署版本。
+# 只做这一件事，不碰代码、不改配置、不跑迁移。
+#
+# ⚠️ 它不会回退仓库里的代码。回退线上之后，记得把出问题的那笔提交 revert 掉，
+# 否则下一次 push 触发自动部署，坏版本又会被推上去。
+#
+# 只在公开仓 nova-moontv-lab 执行（部署仓），私有仓点了也会跳过。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version-id:
+        description: '要回退到的版本 ID，留空 = 上一个版本'
+        required: false
+        default: ''
+
+concurrency:
+  group: rollback
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    if: github.repository == 'ffuufuu/nova-moontv-lab'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查部署密钥
+        id: guard
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "缺少 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，无法回退"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 检出代码
+        if: steps.guard.outputs.skip != '1'
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        if: steps.guard.outputs.skip != '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 执行回退
+        if: steps.guard.outputs.skip != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET: ${{ inputs.version-id }}
+        run: |
+          if [ -n "$TARGET" ]; then
+            echo "回退到指定版本：$TARGET"
+            npx --yes wrangler@4 rollback "$TARGET" --name moontv-plus --message "Actions 手动回退到 $TARGET" -y
+          else
+            echo "回退到上一个版本"
+            npx --yes wrangler@4 rollback --name moontv-plus --message "Actions 手动回退上一版本" -y
+          fi
+
+      - name: 提醒
+        if: steps.guard.outputs.skip != '1'
+        run: |
+          echo "::notice title=回退完成::线上已切回旧版本，但仓库代码未回退。请 git revert 出问题的那笔提交，否则下次 push 会重新部署坏版本。"
