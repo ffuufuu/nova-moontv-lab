@@ -685,3 +685,17 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **修复 3（音频，提交 `c6913b1`，根治）**：真因是 `createMediaElementSource` 不可逆——页面一加载就按上次存的 +6dB 建图，而此时无用户手势，`AudioContext` 停在 `suspended`，于是音频进死上下文：没声音，同时 video 解码被拖停、`requestVideoFrameCallback` 不回调，画质画布收不到帧表现为全黑。改成「**先确认 `state === 'running'` 才允许接管音频**」：建图后先 `resume()`，跑不起来就 `close()` 并放弃这一轮（完全不碰音频），等下一次真实手势再试；页面加载阶段不再强上，改为首次 `pointerdown` / `touchend` 补启用。部署 `dc894ac1-c254-4096-b6c5-d3877bc08716`，用户确认恢复正常。
 - **经验（以后新增功能的硬约束）**：凡是接管媒体元素的 API（`createMediaElementSource`、`captureStream` 等）都不可回退——失败只能刷新页面。必须先在用户手势内确认相关上下文真的 running 再接管；WebGL 画质链则可退（撤画布即恢复），两者的容错设计不能套用。
 - **状态**：画质修复 `f0ac0502-6671-44cd-a47f-80a518abec36`；音频根治 `dc894ac1-c254-4096-b6c5-d3877bc08716`；两仓 `main` 同步在 `c6913b1`。
+
+## 2026-12-14 全仓体检（清理 + 文档纠偏）
+
+- **背景**：播放问题闭环后，用户要求把仓库“彻彻底底”查一遍，凡与现状不符、有坑的都修。
+- **死代码**：`src/lib/book-tts.ts`、`book-tts-cache.client.ts`、`book-tts-progress.client.ts` 全仓零引用（电子书模块已删），删除；`src/app/play/page.tsx` 里 `import { } from '@/lib/source-probe'` 空导入块删掉。`npx tsc --noEmit` 现在 **0 报错**（此前剩 2 个）。
+- **真类型错误**：`src/lib/magnet-health.ts` HTTP scrape 那段 `Array.from(infoHashRaw)` 元素类型是 `unknown`，改为使用处收窄 `infoHashRaw as unknown as Uint8Array`（Buffer 走的是 cloudflare shim，没有索引签名）。注意同文件 UDP 分支里还有一份同名 `infoHashRaw` 要走 `.copy()`，只能改 HTTP 那一处。
+- **静态资源**：`public/music/effects/*.wav` 14 个共 7.1MB，全仓（含 watch-room/music 页）零引用，删除，`public` 45MB → 38MB。
+- **未用依赖**：`@headlessui/react`、`@vidstack/react`、`vidstack`、`framer-motion`、`swiper`、`zod`、`media-icons`、`edge-tts-universal` 全仓无引用，移除并更新 lockfile；重新构建通过。
+- **PWA 坑（最隐蔽的一处）**：`public/sw.js` 在 `.gitignore` 里（next-pwa 生成物），但 Edge/OpenNext 构建跳过 next-pwa → 线上根本没有 `/sw.js`；而旧版站点（Docker/早期 CF 构建）给浏览器装过带过期 precache 清单的 `/sw.js`，这些客户端会一直被喂旧 chunk，表现就是「更新了还是旧界面」。处理：写一份自杀式 `sw.js`（清所有 cache + `unregister()`）并强制入库；同时把它加进 middleware 免登录白名单，否则拉脚本被 302 成登录页 HTML，旧 SW 既更新不了也注销不掉。验收：`/sw.js` 200 且内容为收尾脚本。
+- **CI**：`upstream-watch.yml` 原为每日 18:00 UTC 跑，仓库已冻结，改为只留 `workflow_dispatch`，`sync/README.md` 同步口径。
+- **README 纠偏（重要）**：原「删掉的」表几乎全错——私人影库（`/tv/private` + OpenList/Emby/小雅）、网盘、磁力、OPDS、Telegram、豆瓣评论、AI 评论、ACG/盘搜、TVBox、直播、弹幕全都在跑。改成只列真正下线的（漫画、电子书、音乐库独立页面、原版 CI），并明确写「其余上游模块都还在」。
+- **核对无误**：Worker 加密变量 `USERNAME` / `PASSWORD` 已就位；D1 `moontv` 26 张表齐全；`wrangler.toml` 的 `workers_dev/preview_urls=false`、`[vars]` 在文件末尾、cron `0 1 * * *` 均正确；仓库无明文密钥。
+- **未处理（记在这，别忘）**：①GitHub 报 361 条依赖漏洞（13 critical），生产依赖子集未评估，升级要单独一轮；②`docker-build.yml` 在公开仓也构建 `nova-moontv-lab` 镜像，但 `docker-compose.yml` 只拉私有仓 `nova-moontv:latest`，公开仓那份是白烧；③备份「每天在跑但没演练过恢复」；④`public/screenshot1-3.png` 13MB 只有 README 用，可挪出 public。
+- **状态**：提交 `6f60337`、`f401ef3`（middleware 白名单）、`76205d2`（sw.js 入库），线上部署成功，`/login` 与 `/sw.js` 均 200。
