@@ -86,7 +86,11 @@ jobs:
 
       - name: Configure D1 Database in wrangler.toml
         run: |
+          # 没填这个 Secret 就按 d1 处理：否则下面的分支会把 [[d1_databases]] 整段删掉，
+          # 部署出来的 Worker 没有数据库绑定，登录、播放记录全废（本仓库只跑 D1）。
           STORAGE_TYPE="${{ secrets.NEXT_PUBLIC_STORAGE_TYPE }}"
+          STORAGE_TYPE="${STORAGE_TYPE:-d1}"
+          echo "storage type for wrangler.toml: $STORAGE_TYPE"
 
           if [ "$STORAGE_TYPE" != "d1" ]; then
             echo "Storage type is not d1 (current: $STORAGE_TYPE), removing D1 database configuration"

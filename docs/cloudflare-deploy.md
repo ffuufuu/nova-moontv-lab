@@ -9,7 +9,7 @@
 >
 > - **部署仓 = 公开仓 `nova-moontv-lab`**。Secrets、Actions、手动部署全部在这个仓里做；私有仓 `nova-moontv` 只做代码镜像，不部署。
 > - **两种部署工作流分工不同，不能混用：**
->   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用，一条代码没变也不要再点第二次**。它会按 Secrets 重写 `wrangler.toml` 的 `[vars]`（没填的项写成空值，会盖掉线上配置）、跑 16 个迁移、把站长补进 `users` 表，然后部署。手动触发。
+>   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用，装完就别再点**。它会按当次 Secrets 重算 `wrangler.toml` 的 `[vars]`（上次填了、这次没填的项会从部署里消失）、跑 16 个迁移、把站长补进 `users` 表，然后部署。手动触发。
 >   - `自动部署（main 分支）`：**日常更新专用**。push 就构建+部署，只认 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 两个密钥，**不跑迁移、不改配置**。
 > - **装机后必须做的一件事**：把真实的 Database ID 写进仓库的 `wrangler.toml`（第六节末有说明）。否则之后的自动部署会指向仓库里那个占位 ID，站点连错库。
 > - 两个仓的 `main` 由 `mirror-to-private.yml` / `mirror-to-public.yml` 双向对齐，往任一仓提交都会同步。
@@ -103,7 +103,7 @@ GitHub Actions（构建 + 部署）
 **路径**：**部署仓**（`nova-moontv-lab`）→ Settings → Secrets and variables → Actions → 「New repository secret」
 
 > 两条工作流用的密钥不是同一套，别混：
-> - **装机（`Deploy to Cloudflare`）** 要下面「必须填的 6 个」全套，缺一个就 `exit 1`
+> - **装机（`Deploy to Cloudflare`）** 用下面「必须填的 6 个」。真正会 `exit 1` 的只有 `D1_DATABASE_ID`（存储类型是 d1 却没填），其余缺了不报错但结果不对：没有 `USERNAME` / `PASSWORD` 就登不进去
 > - **日常自动部署** 只要 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`，其余用不上
 >
 > 装完机后六个都留着没坏处，自动部署只读它需要的两个。
@@ -116,10 +116,12 @@ GitHub Actions（构建 + 部署）
 | `CLOUDFLARE_ACCOUNT_ID` | 32 位账户 ID | |
 | `USERNAME` | 站长用户名 | 决定你登录后的身份，注册库里要有同名记录（第六节有说明） |
 | `PASSWORD` | 站长密码 | |
-| `NEXT_PUBLIC_STORAGE_TYPE` | `d1` | **必须是 d1**，填 upstash 会走另一条路径 |
+| `NEXT_PUBLIC_STORAGE_TYPE` | `d1` | 填 `d1`。留空时工作流按 `d1` 处理（原先留空会把 `[[d1_databases]]` 整段删掉，已修） |
 | `D1_DATABASE_ID` | 第三步记下的 Database ID | **必须放 Secrets，不能放 Variables** |
 
 > ⚠️ `D1_DATABASE_ID` 放错位置（放进了 Variables）是最常见的翻车点。工作流读的是 `secrets.D1_DATABASE_ID`，放 Variables 里读不到，直接 `exit 1`，日志里只有一句「Process completed with exit code 1」。
+>
+> ⚠️ 这个值只在 `wrangler.toml` 里是占位符 `REPLACE_WITH_YOUR_D1_DATABASE_ID` 时才会被替换。仓库里现在写的是真实 ID，跑装机不会改它——换了新库要自己把 `database_id` 改成新值。
 
 ### 建议填的（站点表现相关）
 

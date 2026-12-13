@@ -208,7 +208,7 @@ printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose
 2. 把库的 `database_id` 写回 `wrangler.toml`（当前仓库里那份就是线上在用的）
 3. Secrets 分两套，别混：**装机**（跑 `Deploy to Cloudflare`）要 6 个——`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`USERNAME`、`PASSWORD`、`NEXT_PUBLIC_STORAGE_TYPE=d1`、`D1_DATABASE_ID`；**日常部署**只要 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`。要双仓同步再各加一个 `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN`
 4. 新库先手动跑一次 `Deploy to Cloudflare`（装机专用：跑完 16 个迁移、把站长补进 `users` 表），确认能登录；这一步只做一次
-5. 之后日常只推 `main`，由 `自动部署（main 分支）` 构建部署；**别再用 `Deploy to Cloudflare`**，它会按 Secrets 重写 `wrangler.toml` 的 `[vars]`，没填的项会被写成空值，直接盖掉线上配置
+5. 之后日常只推 `main`，由 `自动部署（main 分支）` 构建部署；**别再用 `Deploy to Cloudflare`**，它会按当次 Secrets 重算 `wrangler.toml` 的 `[vars]`，上次填了这次没填的项会从线上消失（站点名、公告、TVBox token 这类）
 6. Worker → Settings → Domains & Routes，绑自定义域名
 
 - `D1_DATABASE_ID` **必须放 Secrets，不能放 Variables**，放错直接 `exit 1`
