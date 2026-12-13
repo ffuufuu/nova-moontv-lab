@@ -14,7 +14,7 @@
 
 | 场景 | 做法 |
 |---|---|
-| 日常（自动） | GitHub Actions `Upstream Watch`，每天北京时间 02:00 跑一次 |
+| 日常 | 已停用自动跑（仓库冻结，2026-12-14 起），需要时手动 Run `Upstream Watch` |
 | 手动检查 | `bash sync/upstream-sync.sh` |
 | 手动尝试合并 | `bash sync/upstream-sync.sh --apply` |
 

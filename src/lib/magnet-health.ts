@@ -625,7 +625,7 @@ async function scrapeOneHttp(
       error: 'infoHash 长度错误',
     };
   }
-  const q = Array.from(infoHashRaw)
+  const q = Array.from(infoHashRaw as unknown as Uint8Array)
     .map((b) => `%${b.toString(16).padStart(2, '0')}`)
     .join('');
   const url = scrapeBase.includes('?')

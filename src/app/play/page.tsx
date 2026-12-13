@@ -18,8 +18,6 @@ import { isAnimeCategoryText } from '@/lib/anime-keyword-expr';
 import { createAnime4KRenderer } from '@/lib/anime4k';
 import { createCASRenderer } from '@/lib/cas-sharpen';
 import { getAudioEnhancer } from '@/lib/audio-enhance';
-import {
-} from '@/lib/source-probe';
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import {
   clearDanmakuCacheByTitle,

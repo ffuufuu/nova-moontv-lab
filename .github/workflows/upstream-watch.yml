@@ -6,9 +6,9 @@ name: Upstream Watch
 #   有冲突：什么都不改，开 issue 列出冲突文件和处理步骤
 # 详细说明见 sync/README.md
 
+# 2026-12-14 起：仓库已冻结在自有分支上，不再跟上游合并，日常不再自动跑。
+# 需要临时看一眼上游时，手动在 Actions 里 Run workflow 即可（workflow_dispatch 仍保留）。
 on:
-  schedule:
-    - cron: '0 18 * * *' # UTC 18:00 = 北京时间 02:00
   workflow_dispatch:
 
 permissions:
