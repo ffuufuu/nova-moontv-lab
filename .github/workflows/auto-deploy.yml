@@ -20,6 +20,9 @@ permissions:
 
 jobs:
   deploy:
+    # 只在公开仓 nova-moontv-lab 部署；私有仓已降级为镜像，不再重复部署，
+    # 否则一次改动会被两边的 Actions 各部署一遍
+    if: github.repository == 'ffuufuu/nova-moontv-lab'
     runs-on: ubuntu-latest
     steps:
       # 没配密钥的仓库（比如公开镜像仓）直接跳过，不报红
