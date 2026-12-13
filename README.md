@@ -202,13 +202,14 @@ printf 'USERNAME=你的账号\nPASSWORD=你的密码\n' > .env && docker compose
 
 免费版就能跑，不需要服务器。整站打成一个 Worker，静态资源走 Assets，数据存 D1。
 
-五步上线，完整流程见 **[docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)**（建库、Token 权限、Secrets、建表、报错对照、验收清单都在里面）。
+六步上线，完整流程见 **[docs/cloudflare-deploy.md](docs/cloudflare-deploy.md)**（建库、Token 权限、Secrets、建表、报错对照、验收清单都在里面）。
 
 1. D1 → Create database，名字用 `moontv`（要和 `wrangler.toml` 里的 `database_name` 一致）
 2. 把库的 `database_id` 写回 `wrangler.toml`（当前仓库里那份就是线上在用的）
-3. 部署仓 `nova-moontv-lab` 的 Secrets 填 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；要双仓同步再各加一个 `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN`
-4. 推 `main` 即可自动部署（`自动部署（main 分支）`）；新库第一次建表可手动跑一次 `Deploy to Cloudflare` 装机工作流（会跑完 16 个迁移），之后就别再点它
-5. Worker → Settings → Domains & Routes，绑自定义域名
+3. Secrets 分两套，别混：**装机**（跑 `Deploy to Cloudflare`）要 6 个——`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`USERNAME`、`PASSWORD`、`NEXT_PUBLIC_STORAGE_TYPE=d1`、`D1_DATABASE_ID`；**日常部署**只要 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`。要双仓同步再各加一个 `PRIVATE_SYNC_TOKEN` / `PUBLIC_SYNC_TOKEN`
+4. 新库先手动跑一次 `Deploy to Cloudflare`（装机专用：跑完 16 个迁移、把站长补进 `users` 表），确认能登录；这一步只做一次
+5. 之后日常只推 `main`，由 `自动部署（main 分支）` 构建部署；**别再用 `Deploy to Cloudflare`**，它会按 Secrets 重写 `wrangler.toml` 的 `[vars]`，没填的项会被写成空值，直接盖掉线上配置
+6. Worker → Settings → Domains & Routes，绑自定义域名
 
 - `D1_DATABASE_ID` **必须放 Secrets，不能放 Variables**，放错直接 `exit 1`
 - 迁移必须全跑（16 个），少 `015_add_line_and_is_invalid.sql` 就写不进播放记录

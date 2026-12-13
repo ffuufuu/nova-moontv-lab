@@ -9,7 +9,7 @@
 >
 > - **部署仓 = 公开仓 `nova-moontv-lab`**。Secrets、Actions、手动部署全部在这个仓里做；私有仓 `nova-moontv` 只做代码镜像，不部署。
 > - **两种部署工作流分工不同，不能混用：**
->   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用**。会改 `wrangler.toml` 的库 ID、跑 16 个迁移建表、补站长行、写 `[vars]`，然后部署。手动触发。
+>   - `Deploy to Cloudflare`（本文档第七节用）：**装机专用，一条代码没变也不要再点第二次**。它会按 Secrets 重写 `wrangler.toml` 的 `[vars]`（没填的项写成空值，会盖掉线上配置）、跑 16 个迁移、把站长补进 `users` 表，然后部署。手动触发。
 >   - `自动部署（main 分支）`：**日常更新专用**。push 就构建+部署，只认 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 两个密钥，**不跑迁移、不改配置**。
 > - **装机后必须做的一件事**：把真实的 Database ID 写进仓库的 `wrangler.toml`（第六节末有说明）。否则之后的自动部署会指向仓库里那个占位 ID，站点连错库。
 > - 两个仓的 `main` 由 `mirror-to-private.yml` / `mirror-to-public.yml` 双向对齐，往任一仓提交都会同步。
