@@ -30,6 +30,8 @@ export interface StylePreset {
   lift: number;
   /** 压高光，0 ~ 1。>0 时高光走软肩，避免雪面/夜景灯一片死白 */
   highlight: number;
+  /** 整体亮度倍率，1 为原样。手动微调用，0.7 ~ 1.3 */
+  brightness?: number;
 }
 
 export interface CASRendererOptions {
@@ -76,6 +78,7 @@ uniform float uSaturation;
 uniform float uWarm;
 uniform float uLift;
 uniform float uHighlight;
+uniform float uBrightness;
 out vec4 outColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -169,6 +172,9 @@ void main() {
   // 影调（提暗部 / 压高光），先于调色，避免调色把曲线压回去
   rgb = toneCurve(rgb);
 
+  // 手动亮度：乘在影调之后、调色之前，避免暗部被对比度再压死
+  rgb *= uBrightness;
+
   // 风格调色
   rgb = (rgb - 0.5) * uContrast + 0.5;
   float l2 = lumaOf(rgb);
@@ -255,6 +261,7 @@ export function createCASRenderer(
   const uWarm = gl.getUniformLocation(program, 'uWarm');
   const uLift = gl.getUniformLocation(program, 'uLift');
   const uHighlight = gl.getUniformLocation(program, 'uHighlight');
+  const uBrightness = gl.getUniformLocation(program, 'uBrightness');
 
   gl.uniform1i(uTex, 0);
   gl.uniform1f(uStrength, quality.strength);
@@ -266,6 +273,7 @@ export function createCASRenderer(
   gl.uniform1f(uWarm, style.warm);
   gl.uniform1f(uLift, style.lift);
   gl.uniform1f(uHighlight, style.highlight);
+  gl.uniform1f(uBrightness, style.brightness ?? 1);
 
   const texture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
@@ -391,6 +399,7 @@ export function createCASRenderer(
       gl.uniform1f(uWarm, preset.warm);
       gl.uniform1f(uLift, preset.lift);
       gl.uniform1f(uHighlight, preset.highlight);
+      gl.uniform1f(uBrightness, preset.brightness ?? 1);
     },
     getAverageCost: () => avgCost,
   };

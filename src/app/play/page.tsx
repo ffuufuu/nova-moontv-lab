@@ -717,6 +717,48 @@ function PlayPageClient() {
     return 'original';
   });
   const pictureStyleRef = useRef(pictureStyle);
+  // 手动微调：在风格档之上叠加，0 表示不动。存 JSON
+  type PictureTune = { brightness: number; contrast: number; saturation: number };
+  const EMPTY_TUNE: PictureTune = { brightness: 0, contrast: 0, saturation: 0 };
+  const [pictureTune, setPictureTune] = useState<PictureTune>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('picture_tune');
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<PictureTune>;
+          const clamp = (v: unknown) =>
+            typeof v === 'number' && Number.isFinite(v)
+              ? Math.max(-30, Math.min(30, v))
+              : 0;
+          return {
+            brightness: clamp(parsed.brightness),
+            contrast: clamp(parsed.contrast),
+            saturation: clamp(parsed.saturation),
+          };
+        }
+      } catch {
+        /* 坏数据当没设置 */
+      }
+    }
+    return EMPTY_TUNE;
+  });
+  const pictureTuneRef = useRef<PictureTune>(pictureTune);
+  const tuneActive = (t: PictureTune) =>
+    t.brightness !== 0 || t.contrast !== 0 || t.saturation !== 0;
+  // 网络自适应：缓冲长时间不够就自动降一档增强，缓冲富余再升回用户选的档
+  const [adaptiveQuality, setAdaptiveQuality] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('adaptive_quality') !== 'false';
+    }
+    return true;
+  });
+  const adaptiveQualityRef = useRef<boolean>(adaptiveQuality);
+  // 自适应当前实际生效的档（不写 localStorage，用户选的档才是基准）
+  const adaptiveLevelRef = useRef<QualityLevel>(qualityLevel);
+  const [adaptiveLevel, setAdaptiveLevel] = useState<QualityLevel>(qualityLevel);
+  const lastAdaptiveAtRef = useRef<number>(0);
+  const poorTicksRef = useRef<number>(0);
+  const goodTicksRef = useRef<number>(0);
   const [picturePanelOpen, setPicturePanelOpen] = useState(false);
   // 画质面板的挂载宿主：全屏时挂到 fullscreen 元素里，否则挂在播放器容器内
   const [fsHost, setFsHost] = useState<Element | null>(null);
@@ -2709,20 +2751,47 @@ function PlayPageClient() {
     soft: 'contrast(0.96) saturate(1.05) brightness(1.03)',
     hdr: 'contrast(1.05) saturate(1.15) brightness(1.06)',
   };
+  // 风格档 + 手动微调合成最终参数。微调用百分比：±30 对应 ×0.7 ~ ×1.3
+  const resolveStyle = (style?: PictureStyle) => {
+    const base = STYLE_PRESETS[style || pictureStyleRef.current];
+    const tune = pictureTuneRef.current;
+    return {
+      ...base,
+      contrast: base.contrast * (1 + tune.contrast / 100),
+      saturation: base.saturation * (1 + tune.saturation / 100),
+      brightness: 1 + tune.brightness / 100,
+    };
+  };
+
   const applyPictureStyle = (style?: PictureStyle) => {
     const target = style || pictureStyleRef.current;
     const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+    const tune = pictureTuneRef.current;
 
     // 有渲染器时色彩交给 shader，视频和画布都保持原始颜色，避免二次调色
     if (sharpenRef.current?.canvas) {
       if (video) video.style.filter = 'none';
       sharpenRef.current.canvas.style.filter = 'none';
-      sharpenRef.current.controller?.setStyle?.(STYLE_PRESETS[target]);
+      sharpenRef.current.controller?.setStyle?.(resolveStyle(target));
       return;
     }
 
-    // 没渲染器（关档 / WebGL 不可用 / 跨域受限）才用 CSS 兜底
-    const filter = PICTURE_FILTERS[target] || 'none';
+    // 没渲染器（关档 / WebGL 不可用 / 跨域受限）才用 CSS 兜底，
+    // 手动微调照样叠加，否则关着增强时滑块看着没反应
+    const base = PICTURE_FILTERS[target] || 'none';
+    const extra: string[] = [];
+    if (tune.brightness !== 0)
+      extra.push(`brightness(${(1 + tune.brightness / 100).toFixed(2)})`);
+    if (tune.contrast !== 0)
+      extra.push(`contrast(${(1 + tune.contrast / 100).toFixed(2)})`);
+    if (tune.saturation !== 0)
+      extra.push(`saturate(${(1 + tune.saturation / 100).toFixed(2)})`);
+    const filter =
+      base === 'none'
+        ? extra.length
+          ? extra.join(' ')
+          : 'none'
+        : [base, ...extra].join(' ');
     if (video) video.style.filter = filter;
     anime4kRef.current?.canvas &&
       (anime4kRef.current.canvas.style.filter = filter);
@@ -5406,8 +5475,8 @@ function PlayPageClient() {
       const controller = createCASRenderer({
         video,
         canvas: outputCanvas,
-        quality: effectiveQuality(qualityLevelRef.current),
-        style: STYLE_PRESETS[pictureStyleRef.current],
+        quality: effectiveQuality(adaptiveLevelRef.current),
+        style: resolveStyle(),
         onPerfDrop: () => {
           void (async () => {
             // 掉帧就自动降一档，降到关为止
@@ -5509,7 +5578,9 @@ function PlayPageClient() {
 
   // 是否需要处理链：档位不是关，或者选了非「原色」风格
   const needPictureChain = () =>
-    qualityLevelRef.current !== 'off' || pictureStyleRef.current !== 'original';
+    qualityLevelRef.current !== 'off' ||
+    pictureStyleRef.current !== 'original' ||
+    tuneActive(pictureTuneRef.current);
 
   // 把面板上的选择同步到渲染器：没有就建，有就只改 uniform
   const syncPictureChain = async () => {
@@ -5523,9 +5594,7 @@ function PlayPageClient() {
       sharpenRef.current.controller?.setQuality?.(
         effectiveQuality(qualityLevelRef.current)
       );
-      sharpenRef.current.controller?.setStyle?.(
-        STYLE_PRESETS[pictureStyleRef.current]
-      );
+      sharpenRef.current.controller?.setStyle?.(resolveStyle());
       applyPictureStyle();
       return;
     }
@@ -5547,6 +5616,10 @@ function PlayPageClient() {
   const chooseQualityLevel = async (level: QualityLevel) => {
     setQualityLevel(level);
     qualityLevelRef.current = level;
+    // 用户手动换档就把自适应拉回基准，避免刚切完又被自动降走
+    adaptiveLevelRef.current = level;
+    setAdaptiveLevel(level);
+    lastAdaptiveAtRef.current = Date.now();
     localStorage.setItem('quality_level', level);
     if (level !== 'off') sharpenSessionRef.current = true;
     // 用户主动换档，允许再试一次（上次可能只是那一集跨域）
@@ -5579,8 +5652,13 @@ function PlayPageClient() {
           : needPictureChain()
             ? '启动中'
             : '未启用';
+      const baseLabel = QUALITY_LABELS[qualityLevelRef.current];
+      const levelLabel =
+        adaptiveLevelRef.current !== qualityLevelRef.current
+          ? `${baseLabel}→${QUALITY_LABELS[adaptiveLevelRef.current]}`
+          : baseLabel;
       setChainStat(
-        `${height ? `${height}P` : '—'} · ${QUALITY_LABELS[qualityLevelRef.current]} · ${state}`
+        `${height ? `${height}P` : '—'} · ${levelLabel} · ${state}`
       );
     };
     tick();
@@ -5629,6 +5707,119 @@ function PlayPageClient() {
     // 选了非原色就说明要调色，处理链得跟着起来
     void syncPictureChain();
   };
+
+  // 手动微调：拖滑块即时生效，落盘防抖交给浏览器（滑块事件本身就稀疏）
+  const changePictureTune = (patch: Partial<PictureTune>) => {
+    const next = { ...pictureTuneRef.current, ...patch };
+    pictureTuneRef.current = next;
+    setPictureTune(next);
+    try {
+      localStorage.setItem('picture_tune', JSON.stringify(next));
+    } catch {
+      /* 写不进去也只是这次不记 */
+    }
+    if (tuneActive(next) && !sharpenRef.current && !pictureFallbackRef.current) {
+      void syncPictureChain();
+      return;
+    }
+    applyPictureStyle();
+  };
+
+  const resetPictureTune = () => {
+    pictureTuneRef.current = EMPTY_TUNE;
+    setPictureTune(EMPTY_TUNE);
+    localStorage.removeItem('picture_tune');
+    applyPictureStyle();
+    // 微调归零后如果本来也没开档，处理链就该收掉，省电
+    if (!needPictureChain()) void cleanupSharpen();
+  };
+
+  const chooseAdaptiveQuality = (on: boolean) => {
+    setAdaptiveQuality(on);
+    adaptiveQualityRef.current = on;
+    localStorage.setItem('adaptive_quality', on ? 'true' : 'false');
+    if (!on) {
+      // 关掉就把实际档位拉回用户选的档
+      const base = qualityLevelRef.current;
+      if (adaptiveLevelRef.current !== base) {
+        adaptiveLevelRef.current = base;
+        setAdaptiveLevel(base);
+        sharpenRef.current?.controller?.setQuality?.(effectiveQuality(base));
+      }
+    }
+  };
+
+  // 网络自适应：只看「前方缓冲多少秒」，不读源、不测速，hls.js / 原生 HLS / 直链都适用。
+  // 缓冲连续 6 秒低于 2 秒 → 降一档；连续 10 秒高于 10 秒 → 升回用户选的档。
+  // 用户选的档是天花板，自动逻辑只往下压、不往上越。
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const base = qualityLevelRef.current;
+      const video = artPlayerRef.current?.video as HTMLVideoElement | undefined;
+      if (!adaptiveQualityRef.current || base === 'off' || !video) {
+        if (adaptiveLevelRef.current !== base) {
+          adaptiveLevelRef.current = base;
+          setAdaptiveLevel(base);
+        }
+        return;
+      }
+      if (video.paused || video.ended || video.readyState < 2) return;
+
+      const t = video.currentTime;
+      const ranges = video.buffered;
+      let ahead = 0;
+      for (let i = 0; i < ranges.length; i += 1) {
+        if (t >= ranges.start(i) - 0.5 && t <= ranges.end(i) + 0.5) {
+          ahead = ranges.end(i) - t;
+          break;
+        }
+      }
+
+      const ORDER: QualityLevel[] = ['off', 'low', 'std', 'high'];
+      const current = adaptiveLevelRef.current;
+      const now = Date.now();
+
+      if (ahead < 2) {
+        poorTicksRef.current += 1;
+        goodTicksRef.current = 0;
+      } else if (ahead > 10) {
+        goodTicksRef.current += 1;
+        poorTicksRef.current = 0;
+      } else {
+        // 中间区间既不算差也不算好，做滞回，避免在阈值边上反复横跳
+        poorTicksRef.current = 0;
+        goodTicksRef.current = 0;
+      }
+
+      const apply = (next: QualityLevel, text: string) => {
+        adaptiveLevelRef.current = next;
+        setAdaptiveLevel(next);
+        lastAdaptiveAtRef.current = now;
+        poorTicksRef.current = 0;
+        goodTicksRef.current = 0;
+        sharpenRef.current?.controller?.setQuality?.(effectiveQuality(next));
+        if (artPlayerRef.current) artPlayerRef.current.notice.show = text;
+      };
+
+      if (
+        poorTicksRef.current >= 3 &&
+        now - lastAdaptiveAtRef.current > 20000 &&
+        ORDER.indexOf(current) > 1
+      ) {
+        const next = ORDER[ORDER.indexOf(current) - 1];
+        apply(next, `网络偏慢，画质增强已降到「${QUALITY_LABELS[next]}」`);
+      } else if (
+        goodTicksRef.current >= 5 &&
+        now - lastAdaptiveAtRef.current > 20000 &&
+        ORDER.indexOf(current) < ORDER.indexOf(base)
+      ) {
+        const next = ORDER[ORDER.indexOf(current) + 1];
+        apply(next, `网络恢复，画质增强回到「${QUALITY_LABELS[next]}」`);
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 跳过片头片尾配置相关函数
   const handleSkipConfigChange = async (newConfig: {
@@ -11743,6 +11934,24 @@ function PlayPageClient() {
                             })}
                           </div>
 
+                          <div className='flex items-center justify-between mb-2'>
+                            <span className='text-[11px] text-white/60'>
+                              网络自适应
+                            </span>
+                            <button
+                              type='button'
+                              onClick={() => chooseAdaptiveQuality(!adaptiveQuality)}
+                              className={`relative w-9 h-[18px] rounded-full transition-colors ${adaptiveQuality ? 'bg-emerald-500' : 'bg-white/25'
+                                }`}
+                              aria-label='网络自适应'
+                            >
+                              <span
+                                className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${adaptiveQuality ? 'left-[20px]' : 'left-[2px]'
+                                  }`}
+                              />
+                            </button>
+                          </div>
+
                           <div className='text-[11px] text-white/45 mb-1'>画面风格</div>
                           <div className='grid grid-cols-3 gap-1 mb-2'>
                             {([
@@ -11792,6 +12001,57 @@ function PlayPageClient() {
                                 </button>
                               );
                             })}
+                          </div>
+
+                          <div className='mt-2 pt-2 border-t border-white/10'>
+                            <div className='flex items-center justify-between mb-1'>
+                              <span className='text-[11px] text-white/45'>
+                                手动微调
+                              </span>
+                              {tuneActive(pictureTune) && (
+                                <button
+                                  type='button'
+                                  onClick={resetPictureTune}
+                                  className='text-[10px] text-emerald-400 hover:text-emerald-300'
+                                >
+                                  重置
+                                </button>
+                              )}
+                            </div>
+                            {(
+                              [
+                                { key: 'brightness', label: '亮度' },
+                                { key: 'contrast', label: '对比' },
+                                { key: 'saturation', label: '饱和' },
+                              ] as { key: keyof PictureTune; label: string }[]
+                            ).map((item) => (
+                              <div
+                                key={item.key}
+                                className='flex items-center gap-2 mb-1'
+                              >
+                                <span className='w-7 shrink-0 text-[11px] text-white/70'>
+                                  {item.label}
+                                </span>
+                                <input
+                                  type='range'
+                                  min={-30}
+                                  max={30}
+                                  step={5}
+                                  value={pictureTune[item.key]}
+                                  onChange={(e) =>
+                                    changePictureTune({
+                                      [item.key]: Number(e.target.value),
+                                    })
+                                  }
+                                  className='flex-1 h-[14px] accent-emerald-500 touch-none'
+                                />
+                                <span className='w-8 shrink-0 text-right text-[10px] text-white/50 tabular-nums'>
+                                  {pictureTune[item.key] > 0
+                                    ? `+${pictureTune[item.key]}`
+                                    : pictureTune[item.key]}
+                                </span>
+                              </div>
+                            ))}
                           </div>
 
                           <div className='flex items-center justify-between gap-2 mt-2 pt-2 border-t border-white/10'>
