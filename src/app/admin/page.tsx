@@ -11609,7 +11609,7 @@ const SiteConfigComponent = ({
     DisableYellowFilter: false,
     FluidSearch: true,
     DanmakuSourceType: 'builtin',
-    DanmakuApiBase: 'https://mtvpls-danmu.netlify.app/87654321',
+    DanmakuApiBase: 'https://danmu.799744.xyz/87654321',
     DanmakuApiToken: '87654321',
     DanmakuAutoLoadDefault: false,
     TMDBApiKey: '',

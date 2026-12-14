@@ -707,3 +707,11 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **处理**：整条链路删干净——`VersionPanel.tsx`、`UpdateNotification.tsx`、`VersionCheckProvider.tsx`、`/api/upstream/report`、`lib/version_check.ts`；`UserMenu` 的版本入口改为纯展示 `v1.7.1`；登录/注册页的「有新版本/已是最新」徽标移除（只留版本号，点了仍跳仓库）。
 - **文档**：README 的「版本面板」两条改写，Q&A「Cloudflare 上能不能检测上游更新」换成「看板哪去了」；`docs/cloudflare-deploy.md` 的已知不可用清单同步。
 - **状态**：tsc 0 报错、构建通过，部署 `4b7df37a-ce27-4cec-8b43-7a27760839c3`，`/login` 200、页面已无「已是最新」字样。想找回旧面板看 `git show 32d7eba^:src/components/VersionPanel.tsx`。
+
+## 2026-12-14 弹幕源自建 + 站内弹幕池加过又删
+
+- **起因**：上游公共弹幕源 `mtvpls-danmu.netlify.app` 免费额度耗尽，返回 503 `usage_exceeded`，播放页一条弹幕都拉不到。
+- **弹幕源**：把 `mtvpls/danmu_api`（AGPL-3.0，直抓爱优腾芒哔咪）部署到自有 Cloudflare Worker，绑自定义域 `danmu.799744.xyz`（`workers.dev` 国内不可达）。Workers 本身无状态，剧集映射只存进程内存，搜到 `animeId` 再取 `bangumi` 就 404——补了一个 KV 冒充 Upstash Redis REST 的 shim（`danmu-cache.799744.xyz`），`UPSTASH_REDIS_REST_URL` 指过去后才打通。实测「仙逆」→ `animeId 245754` → 129 集 → 真实 XML。额度门槛在 KV 写（1000/天），一次搜索写一次，约 400–600 次搜索后当天降级，超限是拒绝不扣钱。
+- **弹幕池（已删）**：顺着「能不能发弹幕、点赞」做了 D1 版站内池——`danmaku_posts` / `danmaku_likes` 两张表、`/api/danmaku/pool` 收发、`/api/danmaku/pool/like` 点赞、播放页两个浮层（发弹幕、弹幕列表）。功能其实跑通了，但前端一直报「发送失败」：根因是 artplayer 的 `art.notice.show` 是**字符串属性**，被写成函数调用，成功分支里这行抛 TypeError，被外层 catch 吞成失败提示——库里早已写入。修好后用户仍决定不要，`7aa8f3c` 整体删除（组件、接口、两张表、菜单入口全清），播放页回到上游原版形态（`emitter: false`，无 `lockTime` / `beforeEmit`）。
+- **顺手纠正**：`lib/danmaku/config.ts` 与 `lib/config.ts` 的内置源还指向那个挂掉的 netlify 地址，改成 `https://danmu.799744.xyz/87654321`，新装实例（含 Docker/服务器部署）开箱可用；`docs/server-deploy.md` 弹幕章节按「浏览器端 / 转发接口 / 弹幕源」三层重写，并写明后台配置不随镜像迁移。
+- **教训**：artplayer 的 `notice.show` 只能赋值；插件无公开 `add()`，自建上屏只能赌内部 `danmuku.emit`；自动部署流程补了 D1 迁移步骤后新表才会自动建。

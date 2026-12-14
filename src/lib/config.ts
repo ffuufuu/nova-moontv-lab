@@ -8,7 +8,8 @@ import { AdminConfig } from './admin.types';
 import { fetchConfigSubscription } from './config-subscription';
 import { setServerTmdbImageBaseUrl } from './tmdb-image-base';
 
-const BUILTIN_DANMAKU_API_BASE = 'https://mtvpls-danmu.netlify.app/87654321';
+// 内置弹幕源：自建 danmu_api（上游那个 netlify 公共源已额度耗尽 503）
+const BUILTIN_DANMAKU_API_BASE = 'https://danmu.799744.xyz/87654321';
 const DEFAULT_LIVE_REFRESH_INTERVAL_HOURS = 12;
 const DEFAULT_TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org';
 
