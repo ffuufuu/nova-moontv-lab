@@ -43,6 +43,8 @@ import {
   saveManualDanmakuSelection,
 } from '@/lib/danmaku/selection-memory';
 import { cleanEpisodeDisplayName } from '@/lib/danmaku/format';
+import { buildEpisodeKey } from '@/lib/danmaku/episode-key';
+import DanmakuPoolPanel from '@/components/DanmakuPoolPanel';
 import {
   getCachedDanmakuEpisodes,
   setCachedDanmakuEpisodes,
@@ -760,6 +762,8 @@ function PlayPageClient() {
   const [picturePanelOpen, setPicturePanelOpen] = useState(false);
   // 画质面板的挂载宿主：全屏时挂到 fullscreen 元素里，否则挂在播放器容器内
   const [fsHost, setFsHost] = useState<Element | null>(null);
+  // 站内弹幕池列表面板
+  const [danmakuPoolOpen, setDanmakuPoolOpen] = useState(false);
   useEffect(() => {
     const sync = () => {
       setFsHost((document.fullscreenElement as Element | null) || null);
@@ -7471,10 +7475,44 @@ function PlayPageClient() {
         setDanmakuOriginalCount(0);
       }
 
+      // 合并站内弹幕池（本网站用户自己发的弹幕）
+      let poolDanmaku: Array<{
+        text: string;
+        time: number;
+        color: string;
+        border: boolean;
+        mode: number;
+      }> = [];
+      try {
+        const poolKey = buildEpisodeKey(
+          currentSourceRef.current,
+          currentIdRef.current,
+          currentEpisodeIndexRef.current
+        );
+        const poolRes = await fetch(
+          `/api/danmaku/pool?key=${encodeURIComponent(poolKey)}`,
+          { credentials: 'include' }
+        );
+        if (poolRes.ok) {
+          const poolJson = await poolRes.json();
+          poolDanmaku = (poolJson?.posts || []).map((p: any) => ({
+            text: String(p?.content || ''),
+            time: Number(p?.time) || 0,
+            color: `#${Number(p?.color || 16777215)
+              .toString(16)
+              .padStart(6, '0')}`,
+            border: false,
+            mode: Number(p?.mode) || 0,
+          }));
+        }
+      } catch (e) {
+        console.error('加载站内弹幕池失败:', e);
+      }
+
       // 加载弹幕到插件，同时应用当前的弹幕设置
       const currentSettings = danmakuSettingsRef.current;
       danmakuPluginRef.current.config({
-        danmuku: danmakuData,
+        danmuku: [...danmakuData, ...poolDanmaku],
         speed: currentSettings.speed,
         opacity: currentSettings.opacity,
         fontSize: currentSettings.fontSize,
@@ -7496,8 +7534,11 @@ function PlayPageClient() {
         danmakuPluginRef.current.show();
       }
 
-      setDanmakuCount(danmakuData.length);
-      console.log(`弹幕加载成功，共 ${danmakuData.length} 条`);
+      const totalDanmakuCount = danmakuData.length + poolDanmaku.length;
+      setDanmakuCount(totalDanmakuCount);
+      console.log(
+        `弹幕加载成功，共 ${totalDanmakuCount} 条（其中站内 ${poolDanmaku.length} 条）`
+      );
 
       // 更新当前选择状态，包含弹幕数量
       if (metadata) {
@@ -8953,7 +8994,46 @@ function PlayPageClient() {
               margin: [danmakuSettingsRef.current.marginTop, danmakuSettingsRef.current.marginBottom],
               antiOverlap: true,
               synchronousPlayback: danmakuSettingsRef.current.synchronousPlayback,
-              emitter: false,
+              emitter: true,
+              lockTime: 10,
+              beforeEmit: async (danmu: any) => {
+                try {
+                  const colorHex =
+                    typeof danmu?.color === 'string' ? danmu.color : '#FFFFFF';
+                  const colorInt =
+                    parseInt(colorHex.replace('#', ''), 16) || 16777215;
+                  const res = await fetch('/api/danmaku/pool', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                      source: currentSourceRef.current,
+                      id: currentIdRef.current,
+                      episodeIndex: currentEpisodeIndexRef.current,
+                      content: danmu?.text || '',
+                      time: Number(danmu?.time) || 0,
+                      color: colorInt,
+                      mode: Number(danmu?.mode) || 0,
+                    }),
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (!res.ok || !data?.success) {
+                    artPlayerRef.current?.notice?.show?.(
+                      data?.error || '发送失败',
+                      2200
+                    );
+                    return false;
+                  }
+                  return true;
+                } catch (e) {
+                  console.error('发送弹幕失败:', e);
+                  artPlayerRef.current?.notice?.show?.(
+                    '发送失败，稍后再试',
+                    2200
+                  );
+                  return false;
+                }
+              },
               heatmap: false, // 禁用 artplayer 自带热力图，使用自定义热力图
               // 主题
               theme: 'dark',
@@ -9039,6 +9119,16 @@ function PlayPageClient() {
                   console.error('切换弹幕显示失败:', err);
                 }
                 return newVal;
+              },
+            },
+            {
+              name: '弹幕列表',
+              html: '弹幕列表',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6h16M4 12h10M4 18h13" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>',
+              tooltip: '当前集大家发的弹幕，可点赞',
+              onClick: function () {
+                setDanmakuPoolOpen(true);
+                return '';
               },
             },
             {
@@ -12307,6 +12397,33 @@ function PlayPageClient() {
                     </div>
                   );
                   if (!host) return null;
+                  return fsHost ? createPortal(panel, host) : panel;
+                })()}
+
+                {/* 站内弹幕池列表面板：全屏时挂到 fullscreen 元素里 */}
+                {danmakuPoolOpen && (() => {
+                  const host = fsHost || artRef.current?.parentElement || null;
+                  if (!host) return null;
+                  const panel = (
+                    <DanmakuPoolPanel
+                      episodeKey={buildEpisodeKey(
+                        currentSource,
+                        currentId,
+                        currentEpisodeIndex
+                      )}
+                      title={detail?.title || ''}
+                      onSeek={(t) => {
+                        if (artPlayerRef.current) {
+                          try {
+                            artPlayerRef.current.currentTime = t;
+                          } catch (e) {
+                            console.error('跳转弹幕时间点失败:', e);
+                          }
+                        }
+                      }}
+                      onClose={() => setDanmakuPoolOpen(false)}
+                    />
+                  );
                   return fsHost ? createPortal(panel, host) : panel;
                 })()}
 
