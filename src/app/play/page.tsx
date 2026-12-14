@@ -1621,7 +1621,7 @@ function PlayPageClient() {
             setShowDanmakuSourceSelector(true);
             setDanmakuLoading(false);
             if (artPlayerRef.current) {
-              /* 弹幕功能已移除 */
+              artPlayerRef.current.notice.show = `找到 ${filteredAnimes.length} 个弹幕源，请选择`;
             }
             return 'done';
           }
@@ -1665,19 +1665,19 @@ function PlayPageClient() {
           } else {
             console.warn('未找到剧集信息');
             if (artPlayerRef.current) {
-              /* 弹幕功能已移除 */
+              artPlayerRef.current.notice.show = '弹幕加载失败：未找到剧集信息';
             }
           }
         } else {
           console.warn('未找到匹配的弹幕');
           if (artPlayerRef.current) {
-            /* 弹幕功能已移除 */
+            artPlayerRef.current.notice.show = '未找到匹配的弹幕，可在弹幕选项卡手动搜索';
           }
         }
       } catch (error) {
         console.error('自动搜索弹幕失败:', error);
         if (artPlayerRef.current) {
-          /* 弹幕功能已移除 */
+          artPlayerRef.current.notice.show = '弹幕加载失败，请检查网络或稍后重试';
         }
       } finally {
         setDanmakuLoading(false);
@@ -2500,10 +2500,17 @@ function PlayPageClient() {
     return true;
   };
 
-  // 硬规则：弹幕一律不自动加载（不看后台配置、不看本地设置与云同步，
-  // 避免账号设置把默认值盖掉）。弹幕功能保留，播放器内仍可手动开启。
   const isDanmakuAutoLoadDisabled = () => {
-    return true;
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    const saved = localStorage.getItem('disableAutoLoadDanmaku');
+    if (saved !== null) {
+      return saved === 'true';
+    }
+
+    return (window as any).RUNTIME_CONFIG?.DANMAKU_AUTO_LOAD_DEFAULT === false;
   };
 
   // 用于记录是否需要在播放器 ready 后跳转到指定进度
@@ -7855,7 +7862,7 @@ function PlayPageClient() {
       } else {
         console.warn('[弹幕] 未找到匹配的弹幕');
         if (artPlayerRef.current) {
-          /* 弹幕功能已移除 */
+          artPlayerRef.current.notice.show = '未找到匹配的弹幕源';
         }
         setDanmakuLoading(false);
       }
@@ -8951,7 +8958,7 @@ function PlayPageClient() {
               // 主题
               theme: 'dark',
               // 根据保存的显示状态设置初始可见性
-              visible: false,
+              visible: danmakuDisplayStateRef.current,
               filter: (danmu: any) => {
                 // 应用过滤规则
                 const filterConfig = danmakuFilterConfigRef.current;
@@ -9012,6 +9019,42 @@ function PlayPageClient() {
                 return newVal ? '当前开启' : '当前关闭';
               },
             },
+            {
+              html: '弹幕过滤',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" fill="#ffffff"/><path d="M8 12h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>',
+              tooltip: '配置弹幕过滤规则',
+              onClick() {
+                // 如果播放器处于全屏状态，先退出全屏
+                if (artPlayerRef.current && artPlayerRef.current.fullscreen) {
+                  artPlayerRef.current.fullscreen = false;
+                  // 延迟一下再显示弹窗，确保全屏退出动画完成
+                  setTimeout(() => {
+                    setShowDanmakuFilterSettings(true);
+                  }, 300);
+                } else {
+                  setShowDanmakuFilterSettings(true);
+                }
+                return '打开设置';
+              },
+            },
+            // 热力图开关（仅在未禁用时显示）
+            ...(!danmakuHeatmapDisabledRef.current ? [{
+              name: '弹幕热力',
+              html: '弹幕热力',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z" fill="#ffffff"/></svg>',
+              switch: danmakuHeatmapEnabledRef.current,
+              onSwitch: function (item: any) {
+                const newVal = !item.switch;
+                try {
+                  localStorage.setItem('danmaku_heatmap_enabled', String(newVal));
+                  setDanmakuHeatmapEnabled(newVal);
+                  console.log('弹幕热力已', newVal ? '开启' : '关闭');
+                } catch (err) {
+                  console.error('切换弹幕热力失败:', err);
+                }
+                return newVal;
+              },
+            }] : []),
             {
               name: 'Anime4K超分',
               html: 'Anime4K超分',
