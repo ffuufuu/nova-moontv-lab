@@ -1,11 +1,12 @@
 /**
  * 豆瓣短评数据获取（走 cmliussss 镜像的 rexxar JSON 接口）
  *
- * 背景：豆瓣的 `movie.douban.com/subject/{id}/comments` 网页端对未登录请求
- * 一律 302 到 login/验证页（error code 01004），抓 HTML 的老方案已失效。
- * 站内豆瓣数据本来就走 cmliussss 镜像，这里复用同一套镜像域名拉取短评 JSON。
+ * 背景：豆瓣 `movie.douban.com/subject/{id}/comments` 网页端对未登录请求一律
+ * 302 到登录页（error code 01004），原「抓 HTML + proof-of-work」方案已失效。
+ * 站内豆瓣数据本来就经 cmliussss 镜像，这里复用同一套镜像拉取短评 JSON。
  *
- * 镜像偶发 522（源站限流/超时），所以每个域名都做多次重试。
+ * 镜像偶发 522（源站限流/超时），因此带重试；但整体有 10 秒预算，
+ * 避免最坏情况下把接口拖成全站超时。
  */
 
 export interface DoubanInterest {
@@ -30,7 +31,9 @@ const MIRROR_HOSTS = [
   'https://m.douban.cmliussss.com',
 ];
 
-const REQUEST_TIMEOUT_MS = 8000;
+// 单次请求超时 & 整体预算
+const REQUEST_TIMEOUT_MS = 6000;
+const TOTAL_BUDGET_MS = 10000;
 const MAX_ATTEMPTS_PER_HOST = 3;
 
 function sleep(ms: number): Promise<void> {
@@ -48,8 +51,7 @@ function normalizeInterest(raw: any): DoubanInterest | null {
     raw.rating && typeof raw.rating.value === 'number' ? raw.rating.value : null;
 
   const user = raw.user || {};
-  const avatar =
-    user.avatar || user.avatar_large || user.avatar_normal || '';
+  const avatar = user.avatar || user.avatar_large || user.avatar_normal || '';
 
   // 短评正文里的 <br> 之类换成换行
   const cleanContent = content
@@ -69,9 +71,11 @@ function normalizeInterest(raw: any): DoubanInterest | null {
   };
 }
 
-async function fetchJson(url: string): Promise<any | null> {
+async function fetchJson(url: string, timeoutMs: number): Promise<any | null> {
+  if (timeoutMs < 500) return null;
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -105,6 +109,9 @@ export async function fetchDoubanInterests(
   start = 0,
   count = 20
 ): Promise<DoubanInterestsResult> {
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+
+  // movie 端点在 rexxar 里对电影/剧集都返回 subject 短评，tv 端点作为兜底
   const pathTemplates = [
     `/rexxar/api/v2/movie/${doubanId}/interests`,
     `/rexxar/api/v2/tv/${doubanId}/interests`,
@@ -115,29 +122,37 @@ export async function fetchDoubanInterests(
       const url = `${host}${path}?count=${count}&start=${start}&order_by=hot`;
 
       for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_HOST; attempt++) {
-        const data = await fetchJson(url);
+        const remaining = deadline - Date.now();
+        if (remaining < 800) break;
+
+        const data = await fetchJson(url, Math.min(REQUEST_TIMEOUT_MS, remaining));
 
         if (data && Array.isArray(data.interests)) {
           const comments = data.interests
             .map(normalizeInterest)
-            .filter((item: DoubanInterest | null): item is DoubanInterest => item !== null);
+            .filter(
+              (item: DoubanInterest | null): item is DoubanInterest => item !== null
+            );
 
           // 有数据就直接返回
           if (comments.length > 0) {
             return {
               comments,
-              total: typeof data.total === 'number' ? data.total : start + comments.length,
+              total:
+                typeof data.total === 'number' ? data.total : start + comments.length,
             };
           }
 
-          // 接口通了但这一页确实没有更多短评
-          if (typeof data.total === 'number' && start >= data.total) {
+          // 接口通了、但没有更多短评（翻到底或该条目无短评）
+          if (typeof data.total === 'number') {
             return { comments: [], total: data.total };
           }
         }
 
         // 522 / 空返回：等一会儿再试，避开源站限流
-        if (attempt < MAX_ATTEMPTS_PER_HOST - 1) await sleep(200 + attempt * 300);
+        if (attempt < MAX_ATTEMPTS_PER_HOST - 1 && deadline - Date.now() > 1200) {
+          await sleep(200 + attempt * 300);
+        }
       }
     }
   }

@@ -34,7 +34,10 @@ export async function GET(request: NextRequest) {
         total,
         start: safeStart,
         limit: count,
-        hasMore: total > 0 ? safeStart + comments.length < total : false,
+        hasMore:
+          comments.length > 0 && total > 0
+            ? safeStart + comments.length < total
+            : false,
       },
       {
         headers: {
