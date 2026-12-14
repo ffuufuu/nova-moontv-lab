@@ -22,6 +22,7 @@ import { appendSpecialSourceParam } from '@/lib/special-source.client';
 import { getTMDBImageUrl } from '@/lib/tmdb.client';
 import { processImageUrl } from '@/lib/utils';
 
+import DoubanComments from '@/components/DoubanComments';
 import ImageViewer from '@/components/ImageViewer';
 import ProxyImage from '@/components/ProxyImage';
 
@@ -2742,6 +2743,26 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
                       )}
                     </>
                   )}
+                </div>
+              )}
+
+              {/* 豆瓣短评 */}
+              {!!doubanId && !isBangumi && (
+                <div className='mt-6 pt-4 border-t border-gray-200 dark:border-gray-700'>
+                  <div className='flex items-center justify-between mb-3'>
+                    <h3 className='text-base font-semibold text-gray-900 dark:text-gray-100'>
+                      豆瓣短评
+                    </h3>
+                    <a
+                      href={`https://movie.douban.com/subject/${doubanId}/comments?status=P`}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className='text-xs text-gray-500 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition-colors'
+                    >
+                      去豆瓣 →
+                    </a>
+                  </div>
+                  <DoubanComments doubanId={doubanId} enabledOverride />
                 </div>
               )}
 

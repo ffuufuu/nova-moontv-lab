@@ -17,6 +17,11 @@ interface DoubanComment {
 
 interface DoubanCommentsProps {
   doubanId: number;
+  /**
+   * 忽略后台的「启用豆瓣评论」开关。
+   * 详情页（DetailPanel）主动展示短评时传 true，避免被播放页的开关连带关掉。
+   */
+  enabledOverride?: boolean;
 }
 
 // 获取运行时配置的类型
@@ -24,7 +29,10 @@ interface RuntimeConfig {
   EnableComments: boolean;
 }
 
-export default function DoubanComments({ doubanId }: DoubanCommentsProps) {
+export default function DoubanComments({
+  doubanId,
+  enabledOverride = false,
+}: DoubanCommentsProps) {
   const [comments, setComments] = useState<DoubanComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +134,7 @@ export default function DoubanComments({ doubanId }: DoubanCommentsProps) {
   };
 
   // 如果评论功能被禁用，不显示任何内容
-  if (!enableComments) {
+  if (!enableComments && !enabledOverride) {
     return null;
   }
 
@@ -170,12 +178,22 @@ export default function DoubanComments({ doubanId }: DoubanCommentsProps) {
       <div className='text-center py-12'>
         <div className='text-red-500 mb-2'>❌</div>
         <p className='text-gray-600 dark:text-gray-400'>{error}</p>
-        <button
-          onClick={startLoading}
-          className='mt-4 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors'
-        >
-          重试
-        </button>
+        <div className='mt-4 flex items-center justify-center gap-3'>
+          <button
+            onClick={startLoading}
+            className='px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors'
+          >
+            重试
+          </button>
+          <a
+            href={`https://movie.douban.com/subject/${doubanId}/comments?status=P`}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors'
+          >
+            去豆瓣看
+          </a>
+        </div>
       </div>
     );
   }
