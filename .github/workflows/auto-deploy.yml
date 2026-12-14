@@ -65,6 +65,26 @@ jobs:
           NODE_ENV: production
         run: pnpm run build:cloudflare
 
+      - name: D1 迁移
+        if: steps.guard.outputs.skip != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          DB_NAME="$(sed -n 's/^database_name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' wrangler.toml | head -1)"
+          DB_NAME="${DB_NAME:-moontv}"
+          echo "D1 目标库: $DB_NAME"
+          if [ ! -d ./migrations ]; then
+            echo "没有 migrations 目录，跳过"
+            exit 0
+          fi
+          for f in ./migrations/*.sql; do
+            [ -f "$f" ] || continue
+            echo "→ $(basename "$f")"
+            npx wrangler d1 execute "$DB_NAME" --remote --file="$f" || echo "  跳过（可能已应用）"
+          done
+          echo "D1 迁移流程结束"
+
       - name: 部署
         if: steps.guard.outputs.skip != '1'
         uses: cloudflare/wrangler-action@v3
