@@ -699,3 +699,11 @@ lab 上的 9 个 Actions 工作流已全部手动停用（公开仓库没有对�
 - **核对无误**：Worker 加密变量 `USERNAME` / `PASSWORD` 已就位；D1 `moontv` 26 张表齐全；`wrangler.toml` 的 `workers_dev/preview_urls=false`、`[vars]` 在文件末尾、cron `0 1 * * *` 均正确；仓库无明文密钥。
 - **未处理（记在这，别忘）**：①GitHub 报 361 条依赖漏洞（13 critical），生产依赖子集未评估，升级要单独一轮；②`docker-build.yml` 在公开仓也构建 `nova-moontv-lab` 镜像，但 `docker-compose.yml` 只拉私有仓 `nova-moontv:latest`，公开仓那份是白烧；③备份「每天在跑但没演练过恢复」；④`public/screenshot1-3.png` 13MB 只有 README 用，可挪出 public。
 - **状态**：提交 `6f60337`、`f401ef3`（middleware 白名单）、`76205d2`（sw.js 入库），线上部署成功，`/login` 与 `/sw.js` 均 200。
+
+## 2026-12-14 「上游更新看板」下线
+
+- **用户提问**：菜单里点开「上游更新看板」只显示「还没生成报告。点下面的『立即检查』拉一次」，是不是已经过时。
+- **核实**：是，而且是彻底死的。面板读 `/app/upstream/report.json`（Docker 时代由宿主机 `upstream-check` 脚本写、只读卷挂进容器），Cloudflare 上没有这个文件也没有可写目录；「立即检查」是往 `/app/upstream/request` 写时间戳，Worker 上直接失败。另有一层假象：`checkForUpdates()` 早被改成硬编码 `NO_UPDATE`，所以登录/注册页那个「已是最新」绿勾永远不会变，头像上的更新红点也永远不会亮。
+- **处理**：整条链路删干净——`VersionPanel.tsx`、`UpdateNotification.tsx`、`VersionCheckProvider.tsx`、`/api/upstream/report`、`lib/version_check.ts`；`UserMenu` 的版本入口改为纯展示 `v1.7.1`；登录/注册页的「有新版本/已是最新」徽标移除（只留版本号，点了仍跳仓库）。
+- **文档**：README 的「版本面板」两条改写，Q&A「Cloudflare 上能不能检测上游更新」换成「看板哪去了」；`docs/cloudflare-deploy.md` 的已知不可用清单同步。
+- **状态**：tsc 0 报错、构建通过，部署 `4b7df37a-ce27-4cec-8b43-7a27760839c3`，`/login` 200、页面已无「已是最新」字样。想找回旧面板看 `git show 32d7eba^:src/components/VersionPanel.tsx`。
