@@ -43,6 +43,7 @@ import {
   saveManualDanmakuSelection,
 } from '@/lib/danmaku/selection-memory';
 import { cleanEpisodeDisplayName } from '@/lib/danmaku/format';
+import { savePlayRef } from '@/lib/play-ref-memory';
 import {
   getCachedDanmakuEpisodes,
   setCachedDanmakuEpisodes,
@@ -6592,7 +6593,26 @@ function PlayPageClient() {
         );
 
         if (sourcesToTest.length > 0) {
-          detailData = await preferBestSource(sourcesToTest);
+          // 先到先播：优选最多等 1.5 秒，超时就用第一个能出流的源直接起播。
+          // 优选继续在后台跑，结果只用来更新测速信息面板，不再阻塞首帧、
+          // 也不静默换源（避免画面闪断）。
+          const quickPick =
+            sourcesToTest.find((s) => s.episodes && s.episodes.length > 0) ||
+            sourcesToTest[0];
+          const preferPromise = preferBestSource(sourcesToTest).catch((err) => {
+            console.warn('[Play] 优选失败，改用第一个可用源:', err);
+            return null;
+          });
+          const timeoutPick = new Promise<null>((resolve) => {
+            window.setTimeout(() => resolve(null), 1500);
+          });
+          const preferred = await Promise.race([preferPromise, timeoutPick]);
+          if (preferred) {
+            detailData = preferred;
+          } else {
+            detailData = quickPick;
+            console.log('[Play] 优选超时，先播第一个可用源:', quickPick?.source);
+          }
         } else if (excludedSources.length > 0) {
           // 如果只有懒加载详情的源，直接使用第一个
           detailData = excludedSources[0];
@@ -6637,6 +6657,13 @@ function PlayPageClient() {
       setVideoDoubanId(detailData.douban_id || 0);
 
       setDetail(detailData);
+
+      // 记住这次成功播放的「源 + id」，下次从聚合卡点进来能直接带着源进、跳过搜索
+      savePlayRef(
+        detailData.title || videoTitleRef.current,
+        detailData.source,
+        detailData.id
+      );
       setSourceProxyMode(detailData.proxyMode || false); // 从 detail 数据中读取代理模式
       if (currentEpisodeIndex >= detailData.episodes.length) {
         setCurrentEpisodeIndex(0);
@@ -11543,9 +11570,6 @@ function PlayPageClient() {
         : loadEntry;
   const activeStepIdx = Math.max(0, loadSteps.indexOf(activeStepKey));
   // 方格/符阵不出现 emoji：阶段语义由描边图标承担，文案只留纯中文
-  const plainLoadingMessage = loadingMessage
-    .replace(/^[^一-龥]+/, '')
-    .replace(/[\s.．。]+$/, '');
 
   // 播放器遮罩的两步（定义见文件顶部 VIDEO_LOAD_STEPS）
   const videoLoadStepIdx = videoLoadingStage === 'initing' ? 0 : 1;
@@ -11557,105 +11581,34 @@ function PlayPageClient() {
         : '视频加载中';
 
   if (loading) {
+    // 框架先到、视频后到：进来第一眼就是播放页的样子，等待藏在播放器黑壳里，
+    // 不再整页换成三步等待海报（大厂都是页面框架先渲染，只有播放器区域在转）
     return (
       <PageLayout activePath='/play' hideNavigation={isWebFullscreen}>
-        {/* fixed 铺满视口：main 在移动端有 3rem 顶距和底部安全区，
-            用 min-h-screen 会把内容整体压到视口中心偏下 */}
-        <div className='mtv-load-overlay fixed inset-0 flex items-center justify-center pointer-events-none'>
-          <div className='text-center max-w-md mx-auto px-6'>
-            {/* 三种加载款式（旧版那一套各页自备） */}
-            <LoadingStyle
-              steps={loadSteps.map((stepKey) => LOADING_STEP_META[stepKey])}
-              activeStepIdx={activeStepIdx}
-              message={plainLoadingMessage}
-              legacy={
-                <>
-                  {/* 动画影院图标 */}
-                  <div className='relative mb-8'>
-                    <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
-                      <div className='text-white text-4xl'>
-                        {loadingStage === 'searching' && '🔍'}
-                        {loadingStage === 'preferring' && '⚡'}
-                        {loadingStage === 'fetching' && '🎬'}
-                        {loadingStage === 'ready' && '✨'}
-                      </div>
-                      {/* 旋转光环 */}
-                      <div className='absolute -inset-2 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl opacity-20 animate-spin'></div>
-                    </div>
-
-                    {/* 浮动粒子效果 */}
-                    <div className='absolute top-0 left-0 w-full h-full pointer-events-none'>
-                      <div className='absolute top-2 left-2 w-2 h-2 bg-green-400 rounded-full animate-bounce'></div>
-                      <div
-                        className='absolute top-4 right-4 w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce'
-                        style={{ animationDelay: '0.5s' }}
-                      ></div>
-                      <div
-                        className='absolute bottom-3 left-6 w-1 h-1 bg-lime-400 rounded-full animate-bounce'
-                        style={{ animationDelay: '1s' }}
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* 进度指示器 */}
-                  <div className='mb-6 w-80 mx-auto'>
-                    <div className='flex justify-center space-x-2 mb-4'>
-                      <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'searching' || loadingStage === 'fetching'
-                          ? 'bg-green-500 scale-125'
-                          : loadingStage === 'preferring' ||
-                            loadingStage === 'ready'
-                            ? 'bg-green-500'
-                            : 'bg-gray-300'
-                          }`}
-                      ></div>
-                      <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'preferring'
-                          ? 'bg-green-500 scale-125'
-                          : loadingStage === 'ready'
-                            ? 'bg-green-500'
-                            : 'bg-gray-300'
-                          }`}
-                      ></div>
-                      <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'ready'
-                          ? 'bg-green-500 scale-125'
-                          : 'bg-gray-300'
-                          }`}
-                      ></div>
-                    </div>
-
-                    {/* 进度条 */}
-                    <div className='w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden'>
-                      <div
-                        className='h-full bg-gradient-to-r from-green-500 to-emerald-600 rounded-full transition-all duration-1000 ease-out'
-                        style={{
-                          width:
-                            loadingStage === 'searching' ||
-                              loadingStage === 'fetching'
-                              ? '33%'
-                              : loadingStage === 'preferring'
-                                ? '66%'
-                                : '100%',
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* 加载消息 */}
-                  <div className='space-y-2'>
-                    <p className='text-xl font-semibold text-gray-800 dark:text-gray-200 animate-pulse'>
-                      {loadingMessage}
-                    </p>
-                  </div>
-                </>
-              }
-            />
+        <div className='mx-auto w-full max-w-[1400px] px-2 py-3 lg:px-6 lg:py-6'>
+          <div className='relative aspect-video w-full overflow-hidden rounded-xl bg-black'>
+            <div className='absolute inset-0 flex flex-col items-center justify-center gap-3'>
+              <div className='h-9 w-9 animate-spin rounded-full border-2 border-white/20 border-t-emerald-400' />
+              <p className='text-sm text-white/55'>正在准备播放</p>
+            </div>
+          </div>
+          <div className='mt-3 flex items-center gap-3'>
+            <div className='h-6 w-40 animate-pulse rounded bg-gray-200 dark:bg-gray-700' />
+            <div className='h-4 w-16 animate-pulse rounded bg-gray-200 dark:bg-gray-700' />
+          </div>
+          <div className='mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8'>
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className='h-9 animate-pulse rounded bg-gray-200 dark:bg-gray-700'
+              />
+            ))}
           </div>
         </div>
       </PageLayout>
     );
   }
+
 
   if (error) {
     return (

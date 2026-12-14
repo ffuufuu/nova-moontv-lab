@@ -37,6 +37,7 @@ import {
   subscribeToDataUpdates,
 } from '@/lib/db.client';
 import { getBangumiSubjectUrl } from '@/lib/bangumi.client';
+import { readPlayRef } from '@/lib/play-ref-memory';
 import { isNetdiskSource } from '@/lib/netdisk/source';
 import { isDuanjuVerticalDisabled } from '@/lib/duanju.client';
 import { appendSpecialSourceParam } from '@/lib/special-source.client';
@@ -445,16 +446,34 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
         const isCurrentlyOnPlayPage =
           typeof window !== 'undefined' && window.location.pathname === '/play';
 
+        // 这类入口本来没有源信息，进播放页要先「多源搜索 + 优选」，那段等待最明显。
+        // 如果这部片以前在这儿播过，本地记着它的 source+id，就直接带着源进去，
+        // 播放页只差一次详情请求。记忆失效也没关系——那边有「原源失败自动切源」兜底。
+        const rememberedRef = readPlayRef(actualTitle.trim());
+        const commonTail = `${actualYear ? `&year=${actualYear}` : ''}${
+          actualSearchType ? `&stype=${actualSearchType}` : ''
+        }${
+          actualQuery
+            ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
+            : ''
+        }`;
+
         let url = appendSpecialSourceParam(
-          `/play?title=${encodeURIComponent(actualTitle.trim())}${
-            actualYear ? `&year=${actualYear}` : ''
-          }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
-            isAggregate ? '&prefer=true' : ''
-          }${
-            actualQuery
-              ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
-              : ''
-          }`
+          rememberedRef
+            ? `/play?source=${encodeURIComponent(
+                rememberedRef.source
+              )}&id=${encodeURIComponent(rememberedRef.id)}&title=${encodeURIComponent(
+                actualTitle.trim()
+              )}${commonTail}`
+            : `/play?title=${encodeURIComponent(actualTitle.trim())}${
+                actualYear ? `&year=${actualYear}` : ''
+              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
+                isAggregate ? '&prefer=true' : ''
+              }${
+                actualQuery
+                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
+                  : ''
+              }`
         );
 
         if (isCurrentlyOnPlayPage) {
@@ -534,16 +553,29 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
         from === 'tmdb' ||
         (isAggregate && !actualSource && !actualId)
       ) {
+        const rememberedRefNewTab = readPlayRef(actualTitle.trim());
         const url = appendSpecialSourceParam(
-          `/play?title=${encodeURIComponent(actualTitle.trim())}${
-            actualYear ? `&year=${actualYear}` : ''
-          }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
-            isAggregate ? '&prefer=true' : ''
-          }${
-            actualQuery
-              ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
-              : ''
-          }`
+          rememberedRefNewTab
+            ? `/play?source=${encodeURIComponent(
+                rememberedRefNewTab.source
+              )}&id=${encodeURIComponent(
+                rememberedRefNewTab.id
+              )}&title=${encodeURIComponent(actualTitle.trim())}${
+                actualYear ? `&year=${actualYear}` : ''
+              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
+                actualQuery
+                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
+                  : ''
+              }`
+            : `/play?title=${encodeURIComponent(actualTitle.trim())}${
+                actualYear ? `&year=${actualYear}` : ''
+              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
+                isAggregate ? '&prefer=true' : ''
+              }${
+                actualQuery
+                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
+                  : ''
+              }`
         );
         window.open(url, '_blank');
       } else if (actualSource && actualId) {
