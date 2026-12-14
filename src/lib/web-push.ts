@@ -362,7 +362,7 @@ export function getNotificationClickUrl(notification: Notification): string {
   }
 
   if (notification.type === 'anime_subscription_update') {
-    return '/private-library';
+    return '/tv/private';
   }
 
   return '/';

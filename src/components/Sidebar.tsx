@@ -211,17 +211,10 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       items.push({
         icon: Container,
         label: '私人影库',
-        href: '/private-library',
+        href: '/tv/private',
       });
     }
 
-    if (runtimeConfig?.ADVANCED_RECOMMENDATION_ENABLED) {
-      items.push({
-        icon: Blend,
-        label: '高级推荐',
-        href: '/advanced-recommendation',
-      });
-    }
 
     // 如果启用观影室，添加观影室入口
     if (watchRoomContext?.isEnabled) {
