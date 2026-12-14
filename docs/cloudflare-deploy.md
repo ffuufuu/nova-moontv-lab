@@ -303,7 +303,7 @@ https://moontv-plus.<你的子域>.workers.dev
 
 ### 已知不可用（不用试）
 
-- [ ] ~~版本面板的「检测上游更新」~~ —— 读本地 `upstream/report.json`，Worker 上没有
+- [ ] ~~原「上游更新看板」~~ —— 已整体下线（读宿主机 `upstream/report.json`，Worker 上不可能有）
 - [ ] ~~封面图走 `image-proxy` 本地缓存~~ —— 依赖 `fs/promises`，Worker 无持久磁盘
 - [ ] ~~离线下载~~ —— 依赖本地目录
 - [ ] ~~后台「数据导入」~~ —— 会清库，别点
