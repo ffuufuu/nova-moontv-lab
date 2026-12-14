@@ -213,18 +213,8 @@ jobs:
 
       - name: Run D1 Database Migrations
         run: |
-          STORAGE_TYPE="${{ secrets.NEXT_PUBLIC_STORAGE_TYPE }}"
-
-          if [ "$STORAGE_TYPE" != "d1" ]; then
-            echo "Storage type is not d1 (current: $STORAGE_TYPE), skipping D1 migrations"
-            exit 0
-          fi
-
-          if [ -z "${{ secrets.D1_DATABASE_ID }}" ]; then
-            echo "D1_DATABASE_ID not set, skipping migrations"
-            exit 0
-          fi
-
+          # 本仓库固定用 D1（wrangler.toml 里已有 database_name/database_id），
+          # 不再依赖 secrets 判断，否则新增迁移会被静默跳过
           DB_NAME="$(sed -n 's/^database_name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' wrangler.toml | head -1)"
           DB_NAME="${DB_NAME:-moontvplus}"
           echo "Running D1 database migrations on: $DB_NAME"
