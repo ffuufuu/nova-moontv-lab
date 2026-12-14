@@ -9020,6 +9020,28 @@ function PlayPageClient() {
               },
             },
             {
+              name: '弹幕',
+              html: '弹幕',
+              icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+              tooltip: '显示 / 隐藏弹幕',
+              switch: danmakuDisplayStateRef.current,
+              onSwitch: function (item: any) {
+                const newVal = !item.switch;
+                try {
+                  if (newVal) {
+                    danmakuPluginRef.current?.show();
+                  } else {
+                    danmakuPluginRef.current?.hide();
+                  }
+                  danmakuDisplayStateRef.current = newVal;
+                  saveDanmakuDisplayState(newVal);
+                } catch (err) {
+                  console.error('切换弹幕显示失败:', err);
+                }
+                return newVal;
+              },
+            },
+            {
               html: '弹幕过滤',
               icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" fill="#ffffff"/><path d="M8 12h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>',
               tooltip: '配置弹幕过滤规则',
