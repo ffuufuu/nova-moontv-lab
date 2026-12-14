@@ -9023,19 +9023,18 @@ function PlayPageClient() {
                   });
                   const data = await res.json().catch(() => null);
                   if (!res.ok || !data?.success) {
-                    artPlayerRef.current?.notice?.show?.(
-                      data?.error || '发送失败',
-                      2200
-                    );
+                    if (artPlayerRef.current?.notice) {
+                      artPlayerRef.current.notice.show =
+                        data?.error || '发送失败';
+                    }
                     return false;
                   }
                   return true;
                 } catch (e) {
                   console.error('发送弹幕失败:', e);
-                  artPlayerRef.current?.notice?.show?.(
-                    '发送失败，稍后再试',
-                    2200
-                  );
+                  if (artPlayerRef.current?.notice) {
+                    artPlayerRef.current.notice.show = '发送失败，稍后再试';
+                  }
                   return false;
                 }
               },
@@ -12451,20 +12450,30 @@ function PlayPageClient() {
                             const hex = `#${Number(post?.color || 16777215)
                               .toString(16)
                               .padStart(6, '0')}`;
-                            danmakuPluginRef.current?.add?.({
+                            const item = {
                               text: String(post?.content || input.content),
                               time: Number(post?.time) || input.time,
                               color: hex,
                               border: true,
                               mode: Number(post?.mode) || input.mode,
-                            });
+                            };
+                            const plugin: any = danmakuPluginRef.current;
+                            // 插件没暴露 add()，直接走内部 danmuku.emit 立即上屏
+                            if (plugin?.danmuku?.emit) {
+                              plugin.danmuku.emit(item);
+                            } else if (typeof plugin?.add === 'function') {
+                              plugin.add(item);
+                            } else if (plugin?.option?.danmuku) {
+                              plugin.config({
+                                danmuku: [...plugin.option.danmuku, item],
+                              });
+                            }
                           } catch (e) {
                             console.error('弹幕上屏失败:', e);
                           }
-                          artPlayerRef.current?.notice?.show?.(
-                            '弹幕已发送',
-                            1600
-                          );
+                          if (artPlayerRef.current?.notice) {
+                            artPlayerRef.current.notice.show = '弹幕已发送';
+                          }
                           return { ok: true };
                         } catch (e) {
                           console.error('发送弹幕失败:', e);
