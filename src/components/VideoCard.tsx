@@ -450,13 +450,15 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
         // 如果这部片以前在这儿播过，本地记着它的 source+id，就直接带着源进去，
         // 播放页只差一次详情请求。记忆失效也没关系——那边有「原源失败自动切源」兜底。
         const rememberedRef = readPlayRef(actualTitle.trim());
+        // 把海报一起带过去：播放页首帧拿它做模糊底，比纯黑壳少一半"等"的感觉
+        const posterParam = poster ? `&poster=${encodeURIComponent(poster)}` : '';
         const commonTail = `${actualYear ? `&year=${actualYear}` : ''}${
           actualSearchType ? `&stype=${actualSearchType}` : ''
         }${
           actualQuery
             ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
             : ''
-        }`;
+        }${posterParam}`;
 
         let url = appendSpecialSourceParam(
           rememberedRef
@@ -465,14 +467,8 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
               )}&id=${encodeURIComponent(rememberedRef.id)}&title=${encodeURIComponent(
                 actualTitle.trim()
               )}${commonTail}`
-            : `/play?title=${encodeURIComponent(actualTitle.trim())}${
-                actualYear ? `&year=${actualYear}` : ''
-              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
+            : `/play?title=${encodeURIComponent(actualTitle.trim())}${commonTail}${
                 isAggregate ? '&prefer=true' : ''
-              }${
-                actualQuery
-                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
-                  : ''
               }`
         );
 
@@ -554,28 +550,21 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
         (isAggregate && !actualSource && !actualId)
       ) {
         const rememberedRefNewTab = readPlayRef(actualTitle.trim());
+        const tailNewTab = `${
+          actualYear ? `&year=${actualYear}` : ''
+        }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
+          actualQuery ? `&stitle=${encodeURIComponent(actualQuery.trim())}` : ''
+        }${poster ? `&poster=${encodeURIComponent(poster)}` : ''}`;
         const url = appendSpecialSourceParam(
           rememberedRefNewTab
             ? `/play?source=${encodeURIComponent(
                 rememberedRefNewTab.source
               )}&id=${encodeURIComponent(
                 rememberedRefNewTab.id
-              )}&title=${encodeURIComponent(actualTitle.trim())}${
-                actualYear ? `&year=${actualYear}` : ''
-              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
-                actualQuery
-                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
-                  : ''
-              }`
-            : `/play?title=${encodeURIComponent(actualTitle.trim())}${
-                actualYear ? `&year=${actualYear}` : ''
-              }${actualSearchType ? `&stype=${actualSearchType}` : ''}${
-                isAggregate ? '&prefer=true' : ''
-              }${
-                actualQuery
-                  ? `&stitle=${encodeURIComponent(actualQuery.trim())}`
-                  : ''
-              }`
+              )}&title=${encodeURIComponent(actualTitle.trim())}${tailNewTab}`
+            : `/play?title=${encodeURIComponent(
+                actualTitle.trim()
+              )}${tailNewTab}${isAggregate ? '&prefer=true' : ''}`
         );
         window.open(url, '_blank');
       } else if (actualSource && actualId) {

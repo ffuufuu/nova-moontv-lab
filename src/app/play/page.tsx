@@ -979,7 +979,25 @@ function PlayPageClient() {
   const [videoTitle, setVideoTitle] = useState(searchParams.get('title') || '');
   const [videoYear, setVideoYear] = useState(searchParams.get('year') || '');
   const [videoCover, setVideoCover] = useState('');
+  // 首帧用的海报：从卡片跳转时带过来的（?poster=），loading 骨架拿它做模糊底
+  const [initialPoster] = useState(() => searchParams.get('poster') || '');
+  // loading 已等待秒数：超过阈值才提示「源慢」，别一进去就吓人
+  const [loadingElapsedSec, setLoadingElapsedSec] = useState(0);
   const [videoDoubanId, setVideoDoubanId] = useState(0);
+
+  // 记录 loading 持续了多少秒，用来给「源慢」提示定时
+  useEffect(() => {
+    if (!loading) {
+      setLoadingElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setLoadingElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   // 更新浏览器标题
   useEffect(() => {
@@ -11581,15 +11599,39 @@ function PlayPageClient() {
         : '视频加载中';
 
   if (loading) {
-    // 框架先到、视频后到：进来第一眼就是播放页的样子，等待藏在播放器黑壳里，
-    // 不再整页换成三步等待海报（大厂都是页面框架先渲染，只有播放器区域在转）
+    // 框架先到、视频后到：进来第一眼就是播放页的样子，等待藏在播放器里。
+    // 有海报就从卡片带过来，模糊压暗铺底——「已经在里面了」，比纯黑少一半焦虑。
+    const stageLabel =
+      loadingStage === 'preferring'
+        ? '正在挑选更快的源'
+        : loadingStage === 'fetching'
+          ? '正在拉取剧集'
+          : loadingStage === 'ready'
+            ? '即将开始播放'
+            : '正在搜索片源';
     return (
       <PageLayout activePath='/play' hideNavigation={isWebFullscreen}>
         <div className='mx-auto w-full max-w-[1400px] px-2 py-3 lg:px-6 lg:py-6'>
           <div className='relative aspect-video w-full overflow-hidden rounded-xl bg-black'>
+            {initialPoster ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={initialPoster}
+                alt=''
+                aria-hidden
+                referrerPolicy='no-referrer'
+                className='absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl'
+              />
+            ) : null}
+            <div className='absolute inset-0 bg-black/55' />
             <div className='absolute inset-0 flex flex-col items-center justify-center gap-3'>
               <div className='h-9 w-9 animate-spin rounded-full border-2 border-white/20 border-t-emerald-400' />
-              <p className='text-sm text-white/55'>正在准备播放</p>
+              <p className='text-sm text-white/70'>{stageLabel}</p>
+              {loadingElapsedSec >= 3 ? (
+                <p className='text-xs text-white/45'>
+                  源响应较慢，正在尝试其他源…
+                </p>
+              ) : null}
             </div>
           </div>
           <div className='mt-3 flex items-center gap-3'>
