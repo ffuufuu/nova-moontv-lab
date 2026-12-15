@@ -156,6 +156,13 @@ export default async function RootLayout({
   // 入口开关是本机 cookie，与存储模式无关，所以 localstorage 模式也要注入；
   // getConfig() 有模块级缓存，generateMetadata 里已经调过一次，这里不产生额外读取。
   const specialSourceApis = (await getConfig()).SpecialSourceApis || [];
+  // 主题 CSS 只在后台真的配置了主题时才请求，避免空 CSS 也跨洋一个往返
+  const themeConfig = (await getConfig()).ThemeConfig;
+  const hasThemeCss = !!(
+    themeConfig &&
+    (themeConfig.enableBuiltInTheme ||
+      (themeConfig.customCSS || '').trim().length > 0)
+  );
   let userFeatureAccess =
     storageType === 'localstorage'
       ? await getUserFeatureAccess(process.env.USERNAME || 'localstorage-owner')
@@ -412,8 +419,8 @@ export default async function RootLayout({
         {/* 图片/弹幕源提前握手，省 DNS + TLS 往返 */}
         <link rel='dns-prefetch' href='//image.tmdb.org' />
         <link rel='preconnect' href='https://danmu.799744.xyz' crossOrigin='anonymous' />
-        {/* 主题CSS */}
-        <link rel='stylesheet' href='/api/theme/css' />
+        {/* 主题CSS：仅当后台配置了主题时才请求，空 CSS 不再占一个跨洋往返 */}
+        {hasThemeCss && <link rel='stylesheet' href='/api/theme/css' />}
         {/* 将配置序列化后直接写入脚本，浏览器端可通过 window.RUNTIME_CONFIG 获取 */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script
