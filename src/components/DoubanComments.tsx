@@ -226,6 +226,8 @@ export default function DoubanComments({
                 <img
                   src={comment.userAvatar}
                   alt={comment.userName}
+                  loading='lazy'
+                  decoding='async'
                   className='w-10 h-10 rounded-full'
                   onError={(e) => {
                     e.currentTarget.src =

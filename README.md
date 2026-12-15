@@ -144,9 +144,9 @@
 
 <details>
   <summary>点击查看项目截图</summary>
-  <img src="public/screenshot1.png" alt="项目截图" style="max-width:600px">
-  <img src="public/screenshot2.png" alt="项目截图" style="max-width:600px">
-  <img src="public/screenshot3.png" alt="项目截图" style="max-width:600px">
+  <img src="docs/screenshots/screenshot1.png" alt="项目截图" style="max-width:600px">
+  <img src="docs/screenshots/screenshot2.png" alt="项目截图" style="max-width:600px">
+  <img src="docs/screenshots/screenshot3.png" alt="项目截图" style="max-width:600px">
 </details>
 
 ### 请不要在 B站、小红书、微信公众号、抖音、今日头条或其他中国大陆社交平台发布视频或文章宣传本项目
