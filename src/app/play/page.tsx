@@ -12351,6 +12351,30 @@ function PlayPageClient() {
                             >
                               重试
                             </button>
+                            {/* 一键换源：有其它源时直接切过去，省得退回详情页再选 */}
+                            {availableSources.some(
+                              (s) => s.source !== currentSource && s.id
+                            ) && (
+                              <button
+                                onClick={() => {
+                                  const next = availableSources.find(
+                                    (s) => s.source !== currentSource && s.id
+                                  );
+                                  if (!next) return;
+                                  setVideoError(null);
+                                  void handleSourceChange(
+                                    next.source,
+                                    next.id || currentId,
+                                    next.title ||
+                                      searchTitle ||
+                                      videoTitle
+                                  );
+                                }}
+                                className='mt-4 ml-2 px-6 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white rounded-lg hover:from-sky-600 hover:to-indigo-700 transition-all duration-200'
+                              >
+                                换个源试试
+                              </button>
+                            )}
                             {/* 直链播放 CORS 失败时，显示"使用代理播放"按钮 */}
                             {!proxyAttemptedRef.current && (corsFailedUrl || (isDirectPlay && videoUrl && !videoUrl.includes('/api/proxy-m3u8'))) && (
                               <button
