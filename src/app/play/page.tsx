@@ -2649,24 +2649,12 @@ function PlayPageClient() {
     'initing' | 'sourceChanging' | 'episodeChanging'
   >('initing');
   const [videoError, setVideoError] = useState<string | null>(null);
-  // 加载超过 12 秒仍没出画面时，提示可以换个源（跨洋链路下这类拖慢很常见）
-  const [loadSlowHint, setLoadSlowHint] = useState(false);
   // 直链播放时 CORS 失败的原始 URL，用于显示"使用代理播放"按钮
   const [corsFailedUrl, setCorsFailedUrl] = useState<string | null>(null);
   // 标记当前视频是否已经尝试过代理（防止 415→直连→失败→代理 的无限循环）
   const proxyAttemptedRef = useRef(false);
   const videoUrlRequestSeqRef = useRef(0);
   const lastVideoRequestKeyRef = useRef<string | null>(null);
-
-  // 加载超时容忍：转圈超过 12 秒仍没出画面，就把换源入口亮出来
-  useEffect(() => {
-    if (!isVideoLoading) {
-      setLoadSlowHint(false);
-      return;
-    }
-    const timer = setTimeout(() => setLoadSlowHint(true), 12000);
-    return () => clearTimeout(timer);
-  }, [isVideoLoading]);
 
   // 直链代理域名记忆：检查某个域名是否需要代理
   const isDirectplayDomainProxied = (url: string): boolean => {
@@ -12363,30 +12351,6 @@ function PlayPageClient() {
                             >
                               重试
                             </button>
-                            {/* 一键换源：有其它源时直接切过去，省得退回详情页再选 */}
-                            {availableSources.some(
-                              (s) => s.source !== currentSource && s.id
-                            ) && (
-                              <button
-                                onClick={() => {
-                                  const next = availableSources.find(
-                                    (s) => s.source !== currentSource && s.id
-                                  );
-                                  if (!next) return;
-                                  setVideoError(null);
-                                  void handleSourceChange(
-                                    next.source,
-                                    next.id || currentId,
-                                    next.title ||
-                                      searchTitle ||
-                                      videoTitle
-                                  );
-                                }}
-                                className='mt-4 ml-2 px-6 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white rounded-lg hover:from-sky-600 hover:to-indigo-700 transition-all duration-200'
-                              >
-                                换个源试试
-                              </button>
-                            )}
                             {/* 直链播放 CORS 失败时，显示"使用代理播放"按钮 */}
                             {!proxyAttemptedRef.current && (corsFailedUrl || (isDirectPlay && videoUrl && !videoUrl.includes('/api/proxy-m3u8'))) && (
                               <button
@@ -12413,7 +12377,6 @@ function PlayPageClient() {
                         </>
                       ) : (
                         // 加载显示（三种款式见 components/LoadingStyle）
-                        <>
                         <LoadingStyle
                           steps={VIDEO_LOAD_STEPS}
                           activeStepIdx={videoLoadStepIdx}
@@ -12454,33 +12417,6 @@ function PlayPageClient() {
                             </>
                           }
                         />
-                        {loadSlowHint &&
-                          availableSources.some(
-                            (s) => s.source !== currentSource && s.id
-                          ) && (
-                            <div className='mt-6'>
-                              <p className='text-sm text-gray-400 mb-2'>
-                                这个源等太久了，先换一个试试？
-                              </p>
-                              <button
-                                onClick={() => {
-                                  const next = availableSources.find(
-                                    (s) => s.source !== currentSource && s.id
-                                  );
-                                  if (!next) return;
-                                  void handleSourceChange(
-                                    next.source,
-                                    next.id || currentId,
-                                    next.title || searchTitle || videoTitle
-                                  );
-                                }}
-                                className='px-6 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white rounded-lg hover:from-sky-600 hover:to-indigo-700 transition-all duration-200'
-                              >
-                                换个源试试
-                              </button>
-                            </div>
-                          )}
-                        </>
                       )}
                     </div>
                   </div>
