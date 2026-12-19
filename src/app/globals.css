@@ -8,14 +8,14 @@
 }
 
 #nprogress .bar {
-  background: #3b82f6;
+  background: #14b8a6;
   position: fixed;
   z-index: 9999;
   top: 0;
   left: 0;
   width: 100%;
   height: 3px;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.8), 0 0 5px rgba(59, 130, 246, 0.6);
+  box-shadow: 0 0 10px rgba(20, 184, 166, 0.8), 0 0 5px rgba(20, 184, 166, 0.6);
 }
 
 #nprogress .peg {
@@ -24,19 +24,19 @@
   right: 0px;
   width: 100px;
   height: 100%;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.8), 0 0 5px rgba(59, 130, 246, 0.6);
+  box-shadow: 0 0 10px rgba(20, 184, 166, 0.8), 0 0 5px rgba(20, 184, 166, 0.6);
   opacity: 1.0;
   transform: rotate(3deg) translate(0px, -4px);
 }
 
 /* 暗色模式下的进度条样式 */
 .dark #nprogress .bar {
-  background: #60a5fa;
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.8), 0 0 5px rgba(96, 165, 250, 0.6);
+  background: #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.8), 0 0 5px rgba(45, 212, 191, 0.6);
 }
 
 .dark #nprogress .peg {
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.8), 0 0 5px rgba(96, 165, 250, 0.6);
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.8), 0 0 5px rgba(45, 212, 191, 0.6);
 }
 
 @layer utilities {
@@ -56,6 +56,16 @@
      普通浏览器里状态栏在视口之外，但升级后的部分 WebView 仍会上报
      env(safe-area-inset-top)，直接照用会凭空多出一条留白。 */
   --safe-top: 0px;
+  /* Creek 溪流设计 token：统一全站配色，后续页面只引用这些变量 */
+  --creek-bg: #0a0a0f;
+  --creek-surface: #14141c;
+  --creek-surface-hover: #1c1c26;
+  --creek-border: rgba(255, 255, 255, 0.08);
+  --creek-text: #f5f5f7;
+  --creek-text-muted: #9ca3af;
+  --creek-accent: #14b8a6;
+  --creek-accent-hover: #0d9488;
+  --creek-accent-soft: rgba(20, 184, 166, 0.14);
 }
 
 @media (display-mode: standalone) {
@@ -77,15 +87,8 @@ body {
 }
 
 html:not(.dark) body {
-  background: linear-gradient(
-    180deg,
-    #e6f3fb 0%,
-    #eaf3f7 18%,
-    #f7f7f3 38%,
-    #e9ecef 60%,
-    #dbe3ea 80%,
-    #d3dde6 100%
-  );
+  /* Creek 溪流：纯黑沉浸底，让海报成为唯一光源 */
+  background: #0a0a0f;
   background-attachment: fixed;
 }
 
@@ -100,12 +103,12 @@ html:not(.dark) body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.3);
+  background: rgba(20, 184, 166, 0.3);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 0.5);
+  background: rgba(20, 184, 166, 0.55);
 }
 
 /* 视频卡片悬停效果 */

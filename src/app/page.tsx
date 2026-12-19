@@ -541,12 +541,12 @@ function HomeClient() {
         return (
           <section key='hotMovies' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 热门电影
               </h2>
               <Link
                 href='/douban?type=movie'
-                className='flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -589,12 +589,12 @@ function HomeClient() {
         return (
           <section key='hotDuanju' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 热播短剧
               </h2>
               <Link
                 href='/duanju'
-                className='flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -644,12 +644,12 @@ function HomeClient() {
         return (
           <section key='bangumiCalendar' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 新番放送
               </h2>
               <Link
                 href='/douban?type=anime'
-                className='flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -717,12 +717,12 @@ function HomeClient() {
         return (
           <section key='hotTvShows' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 热门剧集
               </h2>
               <Link
                 href='/douban?type=tv'
-                className='flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -764,12 +764,12 @@ function HomeClient() {
         return (
           <section key='hotVarietyShows' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 热门综艺
               </h2>
               <Link
                 href='/douban?type=show'
-                className='flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -814,7 +814,7 @@ function HomeClient() {
         return (
           <section key='upcomingContent' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <h2 className='text-xl font-bold text-white tracking-wide'>
                 即将上映
               </h2>
             </div>
@@ -872,7 +872,7 @@ function HomeClient() {
             >
               <button
                 onClick={handleDirectPlay}
-                className='p-1.5 rounded-lg text-blue-500 hover:text-blue-600 transition-colors'
+                className='p-1.5 rounded-lg text-teal-400 hover:text-teal-300 transition-colors'
                 title='直链播放'
               >
                 <LinkIcon size={18} />
@@ -883,7 +883,7 @@ function HomeClient() {
               {sourceSearchEnabled && (
                 <Link href='/source-search'>
                   <button
-                    className='p-2 rounded-lg text-blue-500 hover:text-blue-600 transition-colors'
+                    className='p-2 rounded-lg text-teal-400 hover:text-teal-300 transition-colors'
                     title='源站寻片'
                   >
                     <ListVideo size={20} />
@@ -895,7 +895,7 @@ function HomeClient() {
               {aiEnabled && (
                 <button
                   onClick={() => setShowAIChat(true)}
-                  className='p-2 rounded-lg text-purple-500 hover:text-purple-600 transition-colors'
+                  className='p-2 rounded-lg text-teal-400 hover:text-teal-300 transition-colors'
                   title='AI问片'
                 >
                   <Bot size={20} />
@@ -941,7 +941,7 @@ function HomeClient() {
             </div>
             <button
               onClick={() => handleCloseAnnouncement(announcement || '')}
-              className='w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors'
+              className='w-full px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors'
             >
               知道了
             </button>
@@ -1000,7 +1000,7 @@ function HomeClient() {
                 <button
                   onClick={submitDirectPlay}
                   disabled={!directPlayUrl.trim() || directPlaySubmitting}
-                  className='px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                  className='px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
                 >
                   {directPlaySubmitting ? '处理中...' : '开始播放'}
                 </button>
