@@ -494,7 +494,7 @@ function SourceSearchPageClient() {
                     setIsSourceFilterExpanded(true);
                     sourceFilterInputRef.current?.focus();
                   }}
-                  className='flex-none w-9 h-9 flex items-center justify-center text-blue-500 hover:text-blue-600 transition-colors focus:outline-none focus-visible:outline-none'
+                  className='flex-none w-9 h-9 flex items-center justify-center text-teal-400 hover:text-teal-300 transition-colors focus:outline-none focus-visible:outline-none'
                 >
                   <Search size={18} />
                 </button>
@@ -568,7 +568,7 @@ function SourceSearchPageClient() {
                   />
                   <button
                     type='submit'
-                    className='absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-600 transition-colors'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-teal-400 hover:text-teal-300 hover:bg-teal-500/10 dark:hover:bg-teal-500/10 transition-colors'
                   >
                     <Search size={20} />
                   </button>
@@ -579,13 +579,13 @@ function SourceSearchPageClient() {
 
           {/* 搜索结果提示和返回按钮 */}
           {viewMode === 'search' && searchKeyword && (
-            <div className='flex items-center justify-between bg-blue-50/80 dark:bg-blue-900/20 border border-blue-200/50 dark:border-blue-800/50 rounded-lg px-4 py-3'>
+            <div className='flex items-center justify-between bg-teal-500/10 dark:bg-teal-500/10 border border-teal-500/30 rounded-lg px-4 py-3'>
               <span className='text-sm text-gray-700 dark:text-gray-300'>
                 搜索结果: <span className='font-medium'>{searchKeyword}</span>
               </span>
               <button
                 onClick={handleBackToBrowse}
-                className='text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium'
+                className='text-sm text-teal-400 hover:text-teal-300 font-medium'
               >
                 返回分类浏览
               </button>

@@ -378,7 +378,7 @@ function TVDetailClient() {
     return (
       <TVLayout>
         <div className='mt-20 flex items-center justify-center gap-4 text-3xl text-slate-200'>
-          <Loader2 className='h-10 w-10 animate-spin text-rose-500' />
+          <Loader2 className='h-10 w-10 animate-spin text-teal-400' />
           正在加载详情...
         </div>
       </TVLayout>
@@ -429,7 +429,7 @@ function TVDetailClient() {
               {detail.title}
             </h1>
             <div className='mt-4 flex flex-wrap gap-3 text-xl font-bold text-slate-200'>
-              <span className='rounded-full bg-rose-600 px-4 py-2'>
+              <span className='rounded-full bg-teal-500/90 px-4 py-2'>
                 {detail.source_name || detail.source}
               </span>
               {detail.year && (
@@ -455,7 +455,7 @@ function TVDetailClient() {
             )}
             <button
               onClick={() => play(bestSource)}
-              className='tv-focusable mt-8 flex cursor-pointer items-center gap-3 rounded-3xl bg-rose-600 px-9 py-5 text-3xl font-black text-white outline-none'
+              className='tv-focusable mt-8 flex cursor-pointer items-center gap-3 rounded-3xl bg-teal-500 px-9 py-5 text-3xl font-black text-white outline-none transition-colors hover:bg-teal-400'
             >
               <Play className='h-9 w-9 fill-current' /> 立即播放
             </button>
@@ -491,7 +491,7 @@ function TVDetailClient() {
                   onClick={() => play(item)}
                   className={`tv-focusable flex min-w-[210px] cursor-pointer flex-col items-start justify-center gap-1 whitespace-nowrap rounded-2xl px-6 py-4 text-left text-2xl font-bold outline-none ${
                     active
-                      ? 'bg-rose-600 text-white'
+                      ? 'bg-teal-500 text-white'
                       : 'bg-white/10 text-slate-200'
                   }`}
                 >
