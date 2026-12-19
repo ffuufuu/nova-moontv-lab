@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
         ? overrideConfig.botToken
         : savedConfig.botToken;
 
-    const siteName = (await getConfig()).SiteConfig.SiteName || 'Nova 影库';
+    const siteName = (await getConfig()).SiteConfig.SiteName || 'Creek';
     await sendTelegramMessage(
       String(testChatId),
       `${siteName} Telegram Bot 测试消息发送成功。`,

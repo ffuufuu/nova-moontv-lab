@@ -486,7 +486,7 @@ export default function BannerCarousel({
       >
         <Image
           src='/logo.png'
-          alt='Nova 影库'
+          alt='Creek'
           width={120}
           height={120}
           className='opacity-50'

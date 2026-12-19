@@ -5,7 +5,7 @@ import TVRemoteReceiver from '@/components/tv/TVRemoteReceiver';
 import { isTVModeEnabled } from '@/lib/tv-mode';
 
 export const metadata = {
-  title: 'TV - Nova 影库',
+  title: 'TV - Creek',
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

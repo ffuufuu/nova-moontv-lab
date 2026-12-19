@@ -69,7 +69,7 @@ function HomeClient() {
   const [showAIChat, setShowAIChat] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiDefaultMessageNoVideo, setAiDefaultMessageNoVideo] = useState(
-    '你好！我是 Nova 影库 的 AI 影视助手。想看什么电影或剧集？需要推荐吗？'
+    '你好！我是 Creek 的 AI 影视助手。想看什么电影或剧集？需要推荐吗？'
   );
   const [sourceSearchEnabled, setSourceSearchEnabled] = useState(true);
   const [netdiskTempPlayEnabled, setNetdiskTempPlayEnabled] = useState(false);

@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '安全警告 - Nova 影库',
+  title: '安全警告 - Creek',
   description: '站点安全配置警告',
 };
 

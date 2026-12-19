@@ -307,8 +307,8 @@ function LoginPageClient() {
       <div className='absolute top-4 right-4'>
         <ThemeToggle />
       </div>
-      <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 shadow-2xl p-10 dark:border dark:border-zinc-800'>
-        <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
+      <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-zinc-900/85 via-zinc-900/65 to-zinc-900/45 shadow-2xl p-10 border border-white/10'>
+        <h1 className='text-teal-400 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
           {siteName}
         </h1>
         <form onSubmit={handleSubmit} className='space-y-8'>
@@ -325,7 +325,7 @@ function LoginPageClient() {
                   id='username'
                   type='text'
                   autoComplete='username'
-                  className='block w-full rounded-lg border-0 py-3 pl-10 pr-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60'
+                  className='block w-full rounded-lg border-0 py-3 pl-10 pr-4 text-white dark:text-gray-100 shadow-sm ring-1 ring-white/15 dark:ring-white/20 placeholder:text-gray-400 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-teal-500 focus:outline-none sm:text-base bg-white/10 dark:bg-zinc-800/60'
                   placeholder='输入用户名'
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -346,7 +346,7 @@ function LoginPageClient() {
                 id='password'
                 type={showPassword ? 'text' : 'password'}
                 autoComplete='current-password'
-                className='block w-full rounded-lg border-0 py-3 pl-10 pr-12 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60'
+                className='block w-full rounded-lg border-0 py-3 pl-10 pr-12 text-white dark:text-gray-100 shadow-sm ring-1 ring-white/15 dark:ring-white/20 placeholder:text-gray-400 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-teal-500 focus:outline-none sm:text-base bg-white/10 dark:bg-zinc-800/60'
                 placeholder='输入访问密码'
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -379,7 +379,7 @@ function LoginPageClient() {
             <input
               id='remember-password'
               type='checkbox'
-              className='h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-700'
+              className='h-4 w-4 rounded border-gray-300 text-teal-400 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700'
               checked={rememberPassword}
               onChange={(e) => setRememberPassword(e.target.checked)}
             />
@@ -398,7 +398,7 @@ function LoginPageClient() {
               !password || loading || (shouldAskUsername && !username) ||
               (siteConfig?.LoginRequireTurnstile && !turnstileToken)
             }
-            className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
+            className='inline-flex w-full justify-center rounded-lg bg-teal-500 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-50'
           >
             {loading ? '登录中...' : '登录'}
           </button>
@@ -409,7 +409,7 @@ function LoginPageClient() {
               <button
                 type='button'
                 onClick={() => router.push('/register')}
-                className='text-sm text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 transition-colors'
+                className='text-sm text-teal-400 hover:text-teal-300 transition-colors'
               >
                 还没有账号？立即注册
               </button>
