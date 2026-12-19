@@ -1099,7 +1099,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
               )}
               {isDirectPlaySource ? (
                 <div className='absolute inset-0 flex items-center justify-center bg-gray-200/80 dark:bg-gray-700/80'>
-                  <Link className='w-8 h-8 text-blue-500' />
+                  <Link className='w-8 h-8 text-teal-400' />
                 </div>
               ) : isNetdiskSource(actualSource) &&
                 !actualPoster &&
@@ -1780,7 +1780,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                                     key={index}
                                     className='flex items-center gap-1 sm:gap-1.5'
                                   >
-                                    <div className='h-0.5 w-0.5 flex-shrink-0 rounded-full bg-blue-400 sm:h-1 sm:w-1'></div>
+                                    <div className='h-0.5 w-0.5 flex-shrink-0 rounded-full bg-teal-400 sm:h-1 sm:w-1'></div>
                                     <span
                                       className='truncate text-[10px] leading-tight sm:text-xs'
                                       title={sourceName}

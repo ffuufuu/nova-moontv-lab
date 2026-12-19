@@ -369,7 +369,7 @@ function WatchRoomPageContent() {
       <div className="flex flex-col gap-4 py-4 px-5 lg:px-[3rem] 2xl:px-20">
         {/* 房员等待提示 */}
         {currentRoom && !isOwner && (
-          <div className="mb-4 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl p-6 shadow-lg">
+          <div className="mb-4 bg-gradient-to-r from-teal-500 to-teal-600 rounded-xl p-6 shadow-lg">
             <div className="flex items-center justify-between gap-4 text-white">
               <div className="flex items-center gap-4 flex-1">
                 <div className="relative">
@@ -428,7 +428,7 @@ function WatchRoomPageContent() {
                       router.push('/watch-room/screen');
                     }
                   }}
-                  className="px-6 py-2 bg-white text-blue-600 font-medium rounded-lg hover:bg-white/90 transition-colors whitespace-nowrap"
+                  className="px-6 py-2 bg-teal-500 text-white font-medium rounded-lg hover:bg-teal-400 transition-colors whitespace-nowrap"
                 >
                   立即加入
                 </button>
@@ -440,7 +440,7 @@ function WatchRoomPageContent() {
         {/* 页面标题 */}
         <div className="py-1">
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <Users className="w-6 h-6 text-blue-500" />
+            <Users className="w-6 h-6 text-teal-400" />
             观影室
             {currentRoom && (
               <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
@@ -464,7 +464,7 @@ function WatchRoomPageContent() {
                 className={`flex items-center gap-2 px-6 py-3 text-sm font-medium transition-colors relative
                   ${
                     activeTab === tab.id
-                      ? 'text-blue-600 dark:text-blue-400'
+                      ? 'text-teal-400 dark:text-teal-300'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                   }
                 `}
@@ -472,7 +472,7 @@ function WatchRoomPageContent() {
                 <Icon className="w-4 h-4" />
                 {tab.label}
                 {activeTab === tab.id && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-500 dark:bg-teal-400" />
                 )}
               </button>
             );
@@ -493,11 +493,11 @@ function WatchRoomPageContent() {
                 {currentRoom ? (
                   <div className="space-y-4">
                     {/* 房间信息卡片 */}
-                    <div className="bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl p-6 text-white">
+                    <div className="bg-gradient-to-r from-teal-500 to-teal-600 rounded-xl p-6 text-white">
                       <div className="flex items-start justify-between mb-4">
                         <div>
                           <h3 className="text-2xl font-bold mb-1">{currentRoom.name}</h3>
-                          <p className="text-blue-100 text-sm">{currentRoom.description || '暂无描述'}</p>
+                          <p className="text-teal-100 text-sm">{currentRoom.description || '暂无描述'}</p>
                         </div>
                         {isOwner && (
                           <span className="bg-yellow-400 text-yellow-900 px-3 py-1 rounded-full text-xs font-bold">
@@ -508,15 +508,15 @@ function WatchRoomPageContent() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                         <div className="bg-white/10 backdrop-blur rounded-lg p-3">
-                          <p className="text-blue-100 text-xs mb-1">房间号</p>
+                          <p className="text-teal-100 text-xs mb-1">房间号</p>
                           <p className="text-xl font-mono font-bold">{currentRoom.id}</p>
                         </div>
                         <div className="bg-white/10 backdrop-blur rounded-lg p-3">
-                          <p className="text-blue-100 text-xs mb-1">成员数</p>
+                          <p className="text-teal-100 text-xs mb-1">成员数</p>
                           <p className="text-xl font-bold">{members.length} 人</p>
                         </div>
                         <div className="bg-white/10 backdrop-blur rounded-lg p-3">
-                          <p className="text-blue-100 text-xs mb-1">房间类型</p>
+                          <p className="text-teal-100 text-xs mb-1">房间类型</p>
                           <p className="text-base font-bold">{currentRoom.roomType === 'screen' ? '屏幕共享' : currentRoom.roomType === 'music' ? '一起听' : '进度同步'}</p>
                         </div>
                       </div>
@@ -532,7 +532,7 @@ function WatchRoomPageContent() {
                             className="flex items-center justify-between bg-white dark:bg-gray-800 rounded-lg p-3"
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold">
+                              <div className="w-10 h-10 rounded-full bg-teal-500 flex items-center justify-center text-white font-bold">
                                 {getAvatarText(member.name)}
                               </div>
                               <span className="font-medium text-gray-900 dark:text-gray-100">
@@ -550,8 +550,8 @@ function WatchRoomPageContent() {
                     </div>
 
                     {/* 提示信息 */}
-                    <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-                      <p className="text-sm text-blue-800 dark:text-blue-200">
+                    <div className="bg-teal-500/10 dark:bg-teal-500/10 rounded-lg p-4 border border-teal-500/30">
+                      <p className="text-sm text-teal-200 dark:text-teal-200">
                         💡 {currentRoom.roomType === 'screen'
                           ? '这是屏幕共享房间，创建后将进入共享页，由房主发起屏幕共享'
                           : currentRoom.roomType === 'music'
@@ -572,8 +572,8 @@ function WatchRoomPageContent() {
                 ) : (
                   <form onSubmit={handleCreateRoom} className="space-y-4">
                   {/* 显示当前用户 */}
-                  <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 border border-blue-200 dark:border-blue-800">
-                    <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <div className="bg-teal-500/10 dark:bg-teal-500/10 rounded-lg p-3 border border-teal-500/30">
+                    <p className="text-sm text-teal-200 dark:text-teal-200">
                       <strong>当前用户：</strong>{currentUsername}
                     </p>
                   </div>
@@ -587,7 +587,7 @@ function WatchRoomPageContent() {
                       value={createForm.roomName}
                       onChange={(e) => setCreateForm({ ...createForm, roomName: e.target.value })}
                       placeholder="请输入房间名称"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
                       maxLength={50}
                       required
                     />
@@ -601,7 +601,7 @@ function WatchRoomPageContent() {
                       value={createForm.description}
                       onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                       placeholder="请输入房间描述（可选）"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
                       rows={3}
                       maxLength={200}
                     />
@@ -616,7 +616,7 @@ function WatchRoomPageContent() {
                       value={createForm.password}
                       onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                       placeholder="留空表示无需密码"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
                       maxLength={20}
                     />
                   </div>
@@ -627,7 +627,7 @@ function WatchRoomPageContent() {
                       id="isPublic"
                       checked={createForm.isPublic}
                       onChange={(e) => setCreateForm({ ...createForm, isPublic: e.target.checked })}
-                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      className="w-4 h-4 text-teal-400 border-gray-300 rounded focus:ring-teal-500"
                     />
                     <label htmlFor="isPublic" className="text-sm text-gray-700 dark:text-gray-300">
                       在房间列表中公开显示
@@ -644,7 +644,7 @@ function WatchRoomPageContent() {
                         onClick={() => setCreateForm({ ...createForm, roomType: 'sync' })}
                         className={`rounded-lg border p-4 text-left transition-colors ${
                           createForm.roomType === 'sync'
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                            ? 'border-teal-500 bg-teal-500/10 dark:bg-teal-500/10'
                             : 'border-gray-300 dark:border-gray-600'
                         }`}
                       >
@@ -656,7 +656,7 @@ function WatchRoomPageContent() {
                         onClick={() => setCreateForm({ ...createForm, roomType: 'screen' })}
                         className={`rounded-lg border p-4 text-left transition-colors ${
                           createForm.roomType === 'screen'
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                            ? 'border-teal-500 bg-teal-500/10 dark:bg-teal-500/10'
                             : 'border-gray-300 dark:border-gray-600'
                         }`}
                       >
@@ -683,7 +683,7 @@ function WatchRoomPageContent() {
                   <button
                     type="submit"
                     disabled={createLoading || !createForm.roomName.trim()}
-                    className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-gray-400 text-white font-medium py-3 rounded-lg transition-colors"
+                    className="w-full bg-teal-500 hover:bg-teal-600 disabled:bg-gray-400 text-white font-medium py-3 rounded-lg transition-colors"
                   >
                     {createLoading ? '创建中...' : '创建房间'}
                   </button>
@@ -693,8 +693,8 @@ function WatchRoomPageContent() {
 
               {/* 使用说明 - 仅在未在房间内时显示 */}
               {!currentRoom && (
-                <div className="mt-6 bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-                  <p className="text-sm text-blue-800 dark:text-blue-200">
+                <div className="mt-6 bg-teal-500/10 dark:bg-teal-500/10 rounded-lg p-4 border border-teal-500/30">
+                  <p className="text-sm text-teal-200 dark:text-teal-200">
                     <strong>提示：</strong>创建房间后，您将成为房主。进度同步房会跟随播放状态，屏幕共享房会进入独立共享页。
                   </p>
                 </div>
@@ -753,7 +753,7 @@ function WatchRoomPageContent() {
                             className="flex items-center justify-between bg-white dark:bg-gray-800 rounded-lg p-3"
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold">
+                              <div className="w-10 h-10 rounded-full bg-teal-500 flex items-center justify-center text-white font-bold">
                                 {getAvatarText(member.name)}
                               </div>
                               <span className="font-medium text-gray-900 dark:text-gray-100">
@@ -928,8 +928,8 @@ function WatchRoomPageContent() {
                           <span>{formatTime(room.createdAt)}</span>
                         </div>
                         {room.currentState && (
-                          <div className="mt-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 px-3 py-2 border border-blue-200 dark:border-blue-800">
-                            <p className="text-xs text-blue-700 dark:text-blue-300 truncate">
+                          <div className="mt-2 rounded-lg bg-teal-500/15 dark:bg-teal-500/15 px-3 py-2 border border-teal-500/30">
+                            <p className="text-xs text-teal-300 dark:text-teal-300 truncate">
                               {room.currentState.type === 'play'
                                 ? `正在播放: ${room.currentState.videoName}`
                                 : room.currentState.type === 'live'
@@ -944,7 +944,7 @@ function WatchRoomPageContent() {
 
                       <button
                         onClick={() => handleJoinFromList(room)}
-                        className="w-full bg-purple-500 hover:bg-purple-600 text-white font-medium py-2.5 rounded-lg transition-colors"
+                        className="w-full bg-teal-500 hover:bg-teal-600 text-white font-medium py-2.5 rounded-lg transition-colors"
                       >
                         加入房间
                       </button>
