@@ -23,7 +23,6 @@ import { base58Encode, processImageUrl } from '@/lib/utils';
 import AIChatPanel from '@/components/AIChatPanel';
 import BannerCarousel from '@/components/BannerCarousel';
 import ContinueWatching from '@/components/ContinueWatching';
-import FireworksCanvas from '@/components/FireworksCanvas';
 import HttpWarningDialog from '@/components/HttpWarningDialog';
 import PageLayout from '@/components/PageLayout';
 import ScrollableRow from '@/components/ScrollableRow';
@@ -852,7 +851,6 @@ function HomeClient() {
 
   return (
     <PageLayout>
-      <FireworksCanvas />
       {/* TMDB 热门轮播图 */}
       {homeBannerEnabled && (
         <div className='w-full mb-4'>
@@ -931,17 +929,17 @@ function HomeClient() {
 
       {/* 公告弹窗 */}
       {showAnnouncement && (
-        <div className='fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'>
-          <div className='bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6'>
-            <h3 className='text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3'>
+        <div className='fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4'>
+          <div className='bg-zinc-900/95 border border-white/10 rounded-2xl shadow-2xl max-w-md w-full p-6'>
+            <h3 className='text-lg font-semibold text-white mb-3'>
               公告
             </h3>
-            <div className='text-gray-700 dark:text-gray-300 mb-4 whitespace-pre-wrap'>
+            <div className='text-gray-300 mb-4 whitespace-pre-wrap'>
               {announcement}
             </div>
             <button
               onClick={() => handleCloseAnnouncement(announcement || '')}
-              className='w-full px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors'
+              className='w-full px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-xl transition-colors'
             >
               知道了
             </button>
@@ -955,27 +953,27 @@ function HomeClient() {
           onClick={() => setShowDirectPlayDialog(false)}
         >
           <div
-            className='bg-white dark:bg-gray-900 rounded-lg shadow-xl w-full max-w-lg'
+            className='bg-zinc-900/95 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg'
             onClick={(event) => event.stopPropagation()}
           >
-            <div className='flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700'>
-              <h3 className='text-lg font-semibold text-gray-900 dark:text-gray-100'>
+            <div className='flex items-center justify-between p-4 border-b border-white/10'>
+              <h3 className='text-lg font-semibold text-white'>
                 直链播放
               </h3>
               <button
                 onClick={() => setShowDirectPlayDialog(false)}
-                className='p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors'
+                className='p-2 hover:bg-white/10 rounded-lg transition-colors'
                 aria-label='关闭'
               >
-                <span className='text-gray-600 dark:text-gray-400'>×</span>
+                <span className='text-gray-400'>×</span>
               </button>
             </div>
             <div className='p-4 space-y-4'>
-              <div className='text-sm text-gray-600 dark:text-gray-300'>
+              <div className='text-sm text-gray-300'>
                 请输入可直接播放的视频链接。
               </div>
               {netdiskTempPlayEnabled && (
-                <div className='text-xs text-gray-500 dark:text-gray-400'>
+                <div className='text-xs text-gray-400'>
                   支持夸克、UC、百度、天翼、移动、123、115 网盘在线播放。
                 </div>
               )}
@@ -988,19 +986,19 @@ function HomeClient() {
                   }
                 }}
                 placeholder='https://example.com/video.m3u8'
-                className='w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
+                className='w-full px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <div className='flex justify-end gap-2'>
                 <button
                   onClick={() => setShowDirectPlayDialog(false)}
-                  className='px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
+                  className='px-4 py-2 rounded-xl border border-white/10 text-gray-300 hover:bg-white/10 transition-colors'
                 >
                   取消
                 </button>
                 <button
                   onClick={submitDirectPlay}
                   disabled={!directPlayUrl.trim() || directPlaySubmitting}
-                  className='px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                  className='px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
                 >
                   {directPlaySubmitting ? '处理中...' : '开始播放'}
                 </button>

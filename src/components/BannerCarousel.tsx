@@ -643,7 +643,7 @@ export default function BannerCarousel({
               e.stopPropagation();
               handlePlay(currentItem.title);
             }}
-            className='hidden md:flex items-center gap-2 px-6 py-3 bg-gray-500/30 hover:bg-gray-500/50 backdrop-blur-sm text-white font-semibold rounded-lg transition-all pointer-events-auto'
+            className='hidden md:flex items-center gap-2 px-7 py-3 bg-teal-500 hover:bg-teal-600 text-white font-semibold rounded-xl transition-all pointer-events-auto shadow-lg shadow-teal-500/20'
           >
             <Play className='w-5 h-5 fill-white' />
             立即播放
