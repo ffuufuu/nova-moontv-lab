@@ -15,7 +15,7 @@ const MobileHeader = ({ showBackButton = false }: MobileHeaderProps) => {
   const { siteName } = useSite();
   return (
     <header
-      className='md:hidden fixed top-0 left-0 right-0 z-[999] w-full bg-black/40 backdrop-blur-xl border-b border-white/10 dark:bg-black/55 dark:border-white/10'
+      className='md:hidden fixed top-0 left-0 right-0 z-[999] w-full bg-white/80 backdrop-blur-xl border-b border-gray-200 dark:bg-black/55 dark:border-white/10'
       style={{ paddingTop: 'var(--safe-top)' }}
     >
       <div className='relative h-12 flex items-center justify-between px-4'>
@@ -23,7 +23,7 @@ const MobileHeader = ({ showBackButton = false }: MobileHeaderProps) => {
         <div className='flex items-center gap-2'>
           <Link
             href='/search'
-            className='w-10 h-10 p-2 rounded-full flex items-center justify-center text-gray-300 hover:bg-white/10 hover:text-white dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white transition-colors'
+            className='w-10 h-10 p-2 rounded-full flex items-center justify-center text-gray-700 hover:bg-black/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white transition-colors'
           >
             <svg
               className='w-full h-full'

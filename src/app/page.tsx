@@ -540,12 +540,12 @@ function HomeClient() {
         return (
           <section key='hotMovies' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 热门电影
               </h2>
               <Link
                 href='/douban?type=movie'
-                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
+                className='flex items-center text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -588,12 +588,12 @@ function HomeClient() {
         return (
           <section key='hotDuanju' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 热播短剧
               </h2>
               <Link
                 href='/duanju'
-                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
+                className='flex items-center text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -643,12 +643,12 @@ function HomeClient() {
         return (
           <section key='bangumiCalendar' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 新番放送
               </h2>
               <Link
                 href='/douban?type=anime'
-                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
+                className='flex items-center text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -716,12 +716,12 @@ function HomeClient() {
         return (
           <section key='hotTvShows' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 热门剧集
               </h2>
               <Link
                 href='/douban?type=tv'
-                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
+                className='flex items-center text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -763,12 +763,12 @@ function HomeClient() {
         return (
           <section key='hotVarietyShows' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 热门综艺
               </h2>
               <Link
                 href='/douban?type=show'
-                className='flex items-center text-sm text-gray-400 hover:text-white transition-colors'
+                className='flex items-center text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors'
               >
                 查看更多
                 <ChevronRight className='w-4 h-4 ml-1' />
@@ -813,7 +813,7 @@ function HomeClient() {
         return (
           <section key='upcomingContent' className='mb-8'>
             <div className='mb-4 flex items-center justify-between'>
-              <h2 className='text-xl font-bold text-white tracking-wide'>
+              <h2 className='text-xl font-bold text-gray-900 dark:text-white tracking-wide'>
                 即将上映
               </h2>
             </div>

@@ -156,7 +156,7 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
 
   return (
     <nav
-      className='md:hidden fixed left-0 right-0 z-[600] bg-black/50 backdrop-blur-xl border-t border-white/10 overflow-hidden dark:bg-black/60 dark:border-white/10'
+      className='md:hidden fixed left-0 right-0 z-[600] bg-white/90 backdrop-blur-xl border-t border-gray-200 overflow-hidden dark:bg-black/60 dark:border-white/10'
       style={{
         /* 紧贴视口底部，同时在内部留出安全区高度 */
         bottom: 0,

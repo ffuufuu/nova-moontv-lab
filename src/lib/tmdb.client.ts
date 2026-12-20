@@ -228,8 +228,8 @@ export async function getTMDBUpcomingContent(
     const movies: TMDBItem[] = moviesResult.code === 200
       ? moviesResult.list
           .filter((movie) => {
-            // 只保留未来上映的电影
-            return movie.release_date && movie.release_date >= todayStr;
+            // 只保留未来上映且有海报的电影
+            return movie.release_date && movie.release_date >= todayStr && movie.poster_path;
           })
           .map((movie) => ({
             id: movie.id,
@@ -246,8 +246,8 @@ export async function getTMDBUpcomingContent(
     const tvShows: TMDBItem[] = tvShowsResult.code === 200
       ? tvShowsResult.list
           .filter((tv) => {
-            // 只保留未来播出的电视剧
-            return tv.first_air_date && tv.first_air_date >= todayStr;
+            // 只保留未来播出且有海报的电视剧
+            return tv.first_air_date && tv.first_air_date >= todayStr && tv.poster_path;
           })
           .map((tv) => ({
             id: tv.id,

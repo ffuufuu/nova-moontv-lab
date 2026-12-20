@@ -1843,7 +1843,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                     }
                   >
                     <span
-                      className='block text-sm font-bold truncate text-white'
+                      className='block text-sm font-bold truncate text-gray-900 dark:text-white'
                       style={
                         {
                           WebkitUserSelect: 'none',
@@ -1864,7 +1864,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                   {/* 集数信息 - 只有超过1集时才显示 */}
                   {currentEpisode && actualEpisodes && actualEpisodes > 1 && (
                     <div
-                      className='text-xs text-white/90'
+                      className='text-xs text-gray-600 dark:text-white/90'
                       style={
                         {
                           WebkitUserSelect: 'none',
@@ -1884,7 +1884,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                   {/* 直链地址 */}
                   {isDirectPlaySource && directLinkUrl && (
                     <div
-                      className='text-[10px] text-white/75 truncate'
+                      className='text-[10px] text-gray-500 dark:text-white/75 truncate'
                       style={
                         {
                           WebkitUserSelect: 'none',
