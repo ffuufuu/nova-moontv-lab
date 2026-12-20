@@ -138,7 +138,7 @@ export default function TrailerPickerDialog({
                           {video.name}
                         </h4>
                         {video.official && (
-                          <span className='rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'>
+                          <span className='rounded-full bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-600 dark:bg-teal-500/15 dark:text-teal-300'>
                             官方
                           </span>
                         )}

@@ -516,8 +516,8 @@ export default function WatchRoomMusicPage() {
   const showLyricsPanel = mobilePanel === 'lyrics';
   const isPlaying = Boolean(state?.isPlaying);
   const lyricActiveClass = isDark
-    ? 'scale-105 text-lg font-bold text-emerald-300 md:text-2xl'
-    : 'scale-105 text-lg font-bold text-emerald-600 md:text-2xl';
+    ? 'scale-105 text-lg font-bold text-teal-300 md:text-2xl'
+    : 'scale-105 text-lg font-bold text-teal-400 md:text-2xl';
   const lyricNearbyClass = isDark ? 'text-base text-zinc-400' : 'text-base text-zinc-500';
   const lyricIdleClass = isDark ? 'text-sm text-zinc-600' : 'text-sm text-zinc-500';
 
@@ -589,7 +589,7 @@ export default function WatchRoomMusicPage() {
                               max={100}
                               value={volume}
                               onChange={(e) => setVolume(Number(e.target.value))}
-                              className="h-24 w-2 cursor-pointer appearance-none rounded-full accent-emerald-400"
+                              className="h-24 w-2 cursor-pointer appearance-none rounded-full accent-teal-400"
                               style={{ writingMode: 'vertical-lr', WebkitAppearance: 'slider-vertical' }}
                             />
                           </div>
@@ -607,7 +607,7 @@ export default function WatchRoomMusicPage() {
                       <div className="flex items-center gap-2 text-xs tabular-nums">
                         <span className={`w-10 ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(currentTime)}</span>
                         <div className={`relative h-1.5 flex-1 overflow-hidden rounded-full ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}>
-                          <div className="h-full rounded-full bg-emerald-400" style={{ width: `${progress}%` }} />
+                          <div className="h-full rounded-full bg-teal-400" style={{ width: `${progress}%` }} />
                         </div>
                         <span className={`w-10 text-right ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(duration)}</span>
                       </div>
@@ -648,7 +648,7 @@ export default function WatchRoomMusicPage() {
                     <div className="mt-4 flex items-center gap-2 text-xs tabular-nums">
                       <span className={`w-10 ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(currentTime)}</span>
                       <div className={`relative h-1.5 flex-1 overflow-hidden rounded-full ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}>
-                        <div className="h-full rounded-full bg-emerald-400" style={{ width: `${progress}%` }} />
+                        <div className="h-full rounded-full bg-teal-400" style={{ width: `${progress}%` }} />
                       </div>
                       <span className={`w-10 text-right ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(duration)}</span>
                     </div>
@@ -681,7 +681,7 @@ export default function WatchRoomMusicPage() {
                             max={100}
                             value={volume}
                             onChange={(e) => setVolume(Number(e.target.value))}
-                            className="h-24 w-2 cursor-pointer appearance-none rounded-full accent-emerald-400"
+                            className="h-24 w-2 cursor-pointer appearance-none rounded-full accent-teal-400"
                             style={{ writingMode: 'vertical-lr', WebkitAppearance: 'slider-vertical' }}
                           />
                         </div>
@@ -698,7 +698,7 @@ export default function WatchRoomMusicPage() {
                   <div className="mt-5 flex items-center gap-2 text-xs tabular-nums">
                     <span className={`w-10 ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(currentTime)}</span>
                     <div className={`relative h-1.5 flex-1 overflow-hidden rounded-full ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}>
-                      <div className="h-full rounded-full bg-emerald-400" style={{ width: `${progress}%` }} />
+                      <div className="h-full rounded-full bg-teal-400" style={{ width: `${progress}%` }} />
                     </div>
                     <span className={`w-10 text-right ${isDark ? 'text-zinc-500' : 'text-zinc-600'}`}>{formatTime(duration)}</span>
                   </div>
@@ -745,7 +745,7 @@ export default function WatchRoomMusicPage() {
           <button
             type="button"
             onClick={activate}
-            className="rounded-full bg-emerald-500 px-8 py-4 text-base font-semibold text-white shadow-2xl hover:bg-emerald-600"
+            className="rounded-full bg-teal-500 px-8 py-4 text-base font-semibold text-white shadow-2xl hover:bg-teal-400"
           >
             点击加入一起听
           </button>

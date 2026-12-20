@@ -55,7 +55,7 @@ const AlertModal = ({
   const getIcon = () => {
     switch (type) {
       case 'success':
-        return <CheckCircle className="w-12 h-12 text-green-500" />;
+        return <CheckCircle className="w-12 h-12 text-teal-500" />;
       case 'error':
         return <AlertCircle className="w-12 h-12 text-red-500" />;
       case 'warning':
@@ -68,13 +68,13 @@ const AlertModal = ({
   const getBgColor = () => {
     switch (type) {
       case 'success':
-        return 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800';
+        return 'bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30 dark:border-teal-300';
       case 'error':
         return 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800';
       case 'warning':
         return 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800';
       default:
-        return 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800';
+        return 'bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30 dark:border-teal-300';
     }
   };
 
@@ -117,7 +117,7 @@ const AlertModal = ({
                     onConfirm();
                     onClose();
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-white bg-teal-500 hover:bg-teal-600 rounded-lg transition-colors"
                 >
                   {confirmText}
                 </button>
@@ -125,7 +125,7 @@ const AlertModal = ({
             ) : (
               <button
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium text-white bg-teal-500 hover:bg-teal-600 rounded-lg transition-colors"
               >
                 确定
               </button>
@@ -395,8 +395,8 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
           {/* 数据导出 */}
           <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-6 bg-white dark:bg-gray-800 hover:shadow-sm transition-shadow flex flex-col">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
-                <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <div className="w-8 h-8 rounded-lg bg-teal-500/10 dark:bg-teal-500/15 flex items-center justify-center">
+                <Download className="w-4 h-4 text-teal-500 dark:text-teal-400" />
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-gray-100">数据导出</h3>
@@ -417,7 +417,7 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
                     value={exportPassword}
                     onChange={(e) => setExportPassword(e.target.value)}
                     placeholder="设置强密码保护备份文件"
-                    className="w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className="w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors"
                     disabled={isExporting}
                   />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -433,7 +433,7 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
                       checked={includeMangaExport}
                       onChange={(e) => setIncludeMangaExport(e.target.checked)}
                       disabled={isExporting}
-                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      className="h-4 w-4 rounded border-gray-300 text-teal-500 focus:ring-teal-500"
                     />
                     漫画数据（书架 + 阅读记录）
                   </label>
@@ -443,7 +443,7 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
                       checked={includeBooksExport}
                       onChange={(e) => setIncludeBooksExport(e.target.checked)}
                       disabled={isExporting}
-                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      className="h-4 w-4 rounded border-gray-300 text-teal-500 focus:ring-teal-500"
                     />
                     电子书数据（书架 + 阅读记录）
                   </label>
@@ -469,7 +469,7 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
                 disabled={isExporting || !exportPassword.trim()}
                 className={`w-full px-4 py-2.5 rounded-lg font-medium transition-colors mt-10 ${isExporting || !exportPassword.trim()
                   ? 'bg-gray-100 dark:bg-gray-700 cursor-not-allowed text-gray-500 dark:text-gray-400'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'bg-teal-500 hover:bg-teal-600 text-white'
                   }`}
               >
                 {isExporting ? (
@@ -522,7 +522,7 @@ const DataMigration = ({ onRefreshConfig }: DataMigrationProps) => {
                     <FileCheck className="w-4 h-4" />
                     备份文件
                     {selectedFile && (
-                      <span className="ml-auto text-xs text-green-600 dark:text-green-400 font-normal">
+                      <span className="ml-auto text-xs text-teal-400 dark:text-teal-400 font-normal">
                         {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
                       </span>
                     )}

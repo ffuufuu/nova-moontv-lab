@@ -110,7 +110,7 @@ export default function HttpWarningDialog({ onClose }: HttpWarningDialogProps) {
             </button>
             <button
               onClick={handleClose}
-              className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+              className="flex-1 px-4 py-2 text-sm font-medium text-white bg-teal-500 hover:bg-teal-600 rounded-lg transition-colors"
             >
               我知道了
             </button>

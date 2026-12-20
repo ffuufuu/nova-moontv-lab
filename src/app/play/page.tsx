@@ -12368,7 +12368,7 @@ function PlayPageClient() {
                                   proxyAttemptedRef.current = true;
                                   setVideoUrl(proxyUrl);
                                 }}
-                                className='mt-4 ml-3 px-6 py-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-lg hover:from-blue-600 hover:to-indigo-700 transition-all duration-200'
+                                className='mt-4 ml-3 px-6 py-2 bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-lg hover:from-teal-500 hover:to-teal-700 transition-all duration-200'
                               >
                                 使用代理播放
                               </button>
@@ -13462,7 +13462,7 @@ function PlayPageClient() {
             aria-modal='true'
             aria-labelledby='shortcut-dialog-title'
           >
-            <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-teal-500/15 via-cyan-500/10 to-transparent pointer-events-none' />
+            <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-teal-500/15 via-teal-500/10 to-transparent pointer-events-none' />
             <div className='relative flex items-start justify-between gap-4 border-b border-gray-200 px-5 py-4 dark:border-gray-700'>
               <div className='flex items-center gap-3'>
                 <div className='flex h-10 w-10 items-center justify-center rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-600 dark:text-teal-300'>

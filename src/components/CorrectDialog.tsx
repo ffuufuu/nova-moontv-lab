@@ -430,12 +430,12 @@ export default function CorrectDialog({
                   }
                 }}
                 placeholder='输入搜索关键词'
-                className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
               />
               <button
                 onClick={handleSearch}
                 disabled={searching}
-                className='px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2'
+                className='px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2'
               >
                 <Search size={20} />
                 <span className='hidden sm:inline'>{searching ? '搜索中...' : '搜索'}</span>
@@ -455,7 +455,7 @@ export default function CorrectDialog({
               <div className='mb-4 flex items-center gap-2'>
                 <button
                   onClick={handleBackToSearch}
-                  className='text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1'
+                  className='text-teal-500 hover:text-teal-600 dark:text-teal-400 dark:hover:text-teal-300 flex items-center gap-1'
                 >
                   <span>←</span>
                   <span>返回搜索</span>
@@ -473,7 +473,7 @@ export default function CorrectDialog({
                     value={manualData.title}
                     onChange={(e) => setManualData({ ...manualData, title: e.target.value })}
                     placeholder='请输入影片标题'
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                 </div>
 
@@ -487,7 +487,7 @@ export default function CorrectDialog({
                     value={manualData.tmdbId}
                     onChange={(e) => setManualData({ ...manualData, tmdbId: e.target.value })}
                     placeholder='例如：550'
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                   <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                     可在 TMDB 网站查找影片对应的 ID
@@ -504,7 +504,7 @@ export default function CorrectDialog({
                     value={manualData.doubanId}
                     onChange={(e) => setManualData({ ...manualData, doubanId: e.target.value })}
                     placeholder='例如：1292052'
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                   <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                     可在豆瓣网站查找影片对应的 ID
@@ -552,7 +552,7 @@ export default function CorrectDialog({
                         value={manualData.seasonNumber}
                         onChange={(e) => setManualData({ ...manualData, seasonNumber: e.target.value })}
                         placeholder='例如：1'
-                        className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                        className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                       />
                     </div>
                     <div>
@@ -564,7 +564,7 @@ export default function CorrectDialog({
                         value={manualData.seasonName}
                         onChange={(e) => setManualData({ ...manualData, seasonName: e.target.value })}
                         placeholder='例如：第 1 季'
-                        className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                        className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                       />
                     </div>
                   </>
@@ -580,7 +580,7 @@ export default function CorrectDialog({
                     value={manualData.posterPath}
                     onChange={(e) => setManualData({ ...manualData, posterPath: e.target.value })}
                     placeholder='请输入图片链接'
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                 </div>
 
@@ -593,7 +593,7 @@ export default function CorrectDialog({
                     type='date'
                     value={manualData.releaseDate}
                     onChange={(e) => setManualData({ ...manualData, releaseDate: e.target.value })}
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                 </div>
 
@@ -607,7 +607,7 @@ export default function CorrectDialog({
                     value={manualData.voteAverage}
                     onChange={(e) => setManualData({ ...manualData, voteAverage: e.target.value })}
                     placeholder='例如：8.5'
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                 </div>
 
@@ -621,7 +621,7 @@ export default function CorrectDialog({
                     onChange={(e) => setManualData({ ...manualData, overview: e.target.value })}
                     placeholder='请输入影片简介'
                     rows={3}
-                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                   />
                 </div>
 
@@ -634,7 +634,7 @@ export default function CorrectDialog({
                 <button
                   onClick={handleManualSubmit}
                   disabled={correcting}
-                  className='w-full px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
+                  className='w-full px-4 py-2 bg-teal-400 hover:bg-teal-300 text-white rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
                 >
                   {correcting ? '提交中...' : '提交纠错'}
                 </button>
@@ -646,7 +646,7 @@ export default function CorrectDialog({
               <div className='mb-4 flex items-center gap-2'>
                 <button
                   onClick={handleBackToResults}
-                  className='text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1'
+                  className='text-teal-500 hover:text-teal-600 dark:text-teal-400 dark:hover:text-teal-300 flex items-center gap-1'
                 >
                   <span>←</span>
                   <span>返回搜索结果</span>
@@ -715,7 +715,7 @@ export default function CorrectDialog({
                         <button
                           onClick={() => handleSelectSeason(season)}
                           disabled={correcting}
-                          className='px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
+                          className='px-3 py-1.5 bg-teal-400 hover:bg-teal-300 text-white text-sm rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
                         >
                           {correcting ? '处理中...' : '选择'}
                         </button>
@@ -737,7 +737,7 @@ export default function CorrectDialog({
                 <div className='mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 text-center'>
                   <button
                     onClick={handleShowManualInput}
-                    className='text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors'
+                    className='text-xs text-gray-500 dark:text-gray-400 hover:text-teal-500 dark:hover:text-teal-400 transition-colors'
                   >
                     搜不到影片？手动纠错
                   </button>
@@ -792,7 +792,7 @@ export default function CorrectDialog({
                       <button
                         onClick={() => handleSelectResult(result)}
                         disabled={correcting || loadingSeasons}
-                        className='px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
+                        className='px-3 py-1.5 bg-teal-400 hover:bg-teal-300 text-white text-sm rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed'
                       >
                         {correcting || loadingSeasons ? '处理中...' : '选择'}
                       </button>
@@ -805,7 +805,7 @@ export default function CorrectDialog({
               <div className='mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 text-center'>
                 <button
                   onClick={handleShowManualInput}
-                  className='text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors'
+                  className='text-xs text-gray-500 dark:text-gray-400 hover:text-teal-500 dark:hover:text-teal-400 transition-colors'
                 >
                   搜不到影片？手动纠错
                 </button>

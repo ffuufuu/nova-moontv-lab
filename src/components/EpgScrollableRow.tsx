@@ -251,7 +251,7 @@ export default function EpgScrollableRow({
         </div>
         <div className="min-h-[100px] sm:min-h-[120px] flex items-center justify-center">
           <div className="flex items-center gap-3 sm:gap-4 text-gray-500 dark:text-gray-400">
-            <div className="w-5 h-5 sm:w-6 sm:h-6 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
+            <div className="w-5 h-5 sm:w-6 sm:h-6 border-2 border-gray-300 border-t-teal-500 rounded-full animate-spin"></div>
             <span className="text-sm sm:text-base">加载节目单...</span>
           </div>
         </div>
@@ -320,7 +320,7 @@ export default function EpgScrollableRow({
           {currentPlayingIndex !== -1 && (
             <button
               onClick={viewMode === 'list' ? scrollToCurrentProgram : scrollToCurrentProgramTimeline}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 bg-gray-300/50 dark:bg-gray-800 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-green-300 dark:hover:border-green-700 transition-all duration-200"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-teal-400 dark:hover:text-teal-400 bg-gray-300/50 dark:bg-gray-800 hover:bg-teal-500/10 dark:hover:bg-teal-500/15 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-teal-300 dark:hover:border-teal-300 transition-all duration-200"
               title="滚动到当前播放位置"
             >
               <Target className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
@@ -352,22 +352,22 @@ export default function EpgScrollableRow({
               <div
                 key={index}
                 className={`flex-shrink-0 w-36 sm:w-48 p-2 sm:p-3 rounded-lg border transition-all duration-200 flex flex-col min-h-[100px] sm:min-h-[120px] ${isPlaying
-                  ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30'
+                  ? 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                   : isFinishedProgram
                     ? 'bg-gray-300/50 dark:bg-gray-800 border-gray-300 dark:border-gray-700'
                     : isUpcomingProgram
-                      ? 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500/30'
+                      ? 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                       : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                   }`}
               >
                 {/* 时间显示在顶部 */}
                 <div className="flex items-center justify-between mb-2 sm:mb-3 flex-shrink-0">
                   <span className={`text-xs font-medium ${isPlaying
-                    ? 'text-green-600 dark:text-green-400'
+                    ? 'text-teal-400 dark:text-teal-400'
                     : isFinishedProgram
                       ? 'text-gray-500 dark:text-gray-400'
                       : isUpcomingProgram
-                        ? 'text-blue-600 dark:text-blue-400'
+                        ? 'text-teal-500 dark:text-teal-400'
                         : 'text-gray-600 dark:text-gray-300'
                     }`}>
                     {formatTime(program.start)}
@@ -380,11 +380,11 @@ export default function EpgScrollableRow({
                 {/* 标题在中间，占据剩余空间 */}
                 <div
                   className={`text-xs sm:text-sm font-medium flex-1 ${isPlaying
-                    ? 'text-green-900 dark:text-green-100'
+                    ? 'text-teal-500/15 dark:text-teal-500/15'
                     : isFinishedProgram
                       ? 'text-gray-600 dark:text-gray-400'
                       : isUpcomingProgram
-                        ? 'text-blue-900 dark:text-blue-100'
+                        ? 'text-teal-500/15 dark:text-teal-500/15'
                         : 'text-gray-900 dark:text-gray-100'
                     }`}
                   style={{
@@ -404,8 +404,8 @@ export default function EpgScrollableRow({
                 {/* 正在播放状态在底部 */}
                 {isPlaying && (
                   <div className="mt-auto pt-1 sm:pt-2 flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
-                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-green-500 rounded-full animate-pulse"></div>
-                    <span className="text-xs text-green-600 dark:text-green-400 font-medium">
+                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-teal-500 rounded-full animate-pulse"></div>
+                    <span className="text-xs text-teal-400 dark:text-teal-400 font-medium">
                       正在播放
                     </span>
                   </div>
@@ -461,18 +461,18 @@ export default function EpgScrollableRow({
                       {/* 节目信息卡片 */}
                       <div className={`w-48 p-3 rounded-lg border transition-all duration-200 mb-3 h-[110px] flex flex-col ${
                         isPlaying
-                          ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30'
+                          ? 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                           : isFinished
                           ? 'bg-gray-300/50 dark:bg-gray-800 border-gray-300 dark:border-gray-700'
-                          : 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500/30'
+                          : 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                       }`}>
                         <div className='flex items-start justify-between mb-2 flex-shrink-0'>
                           <span className={`text-xs font-medium ${
                             isPlaying
-                              ? 'text-green-600 dark:text-green-400'
+                              ? 'text-teal-400 dark:text-teal-400'
                               : isFinished
                               ? 'text-gray-500 dark:text-gray-400'
-                              : 'text-blue-600 dark:text-blue-400'
+                              : 'text-teal-500 dark:text-teal-400'
                           }`}>
                             {formatTime(program.start)}
                           </span>
@@ -483,10 +483,10 @@ export default function EpgScrollableRow({
                         <div
                           className={`text-sm font-medium flex-1 ${
                             isPlaying
-                              ? 'text-green-900 dark:text-green-100'
+                              ? 'text-teal-500/15 dark:text-teal-500/15'
                               : isFinished
                               ? 'text-gray-600 dark:text-gray-400'
-                              : 'text-blue-900 dark:text-blue-100'
+                              : 'text-teal-500/15 dark:text-teal-500/15'
                           }`}
                           style={{
                             display: '-webkit-box',
@@ -501,8 +501,8 @@ export default function EpgScrollableRow({
                         </div>
                         {isPlaying && (
                           <div className='mt-auto pt-2 flex items-center gap-1.5 flex-shrink-0'>
-                            <div className='w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse'></div>
-                            <span className='text-xs text-green-600 dark:text-green-400 font-medium'>
+                            <div className='w-1.5 h-1.5 bg-teal-500 rounded-full animate-pulse'></div>
+                            <span className='text-xs text-teal-400 dark:text-teal-400 font-medium'>
                               正在播放
                             </span>
                           </div>
@@ -514,10 +514,10 @@ export default function EpgScrollableRow({
                         {/* 时间点 */}
                         <div className={`w-3 h-3 rounded-full border-2 flex-shrink-0 ${
                           isPlaying
-                            ? 'bg-green-500 border-green-500 animate-pulse'
+                            ? 'bg-teal-500 border-teal-500 animate-pulse'
                             : isFinished
                             ? 'bg-gray-400 border-gray-400'
-                            : 'bg-blue-500 border-blue-500'
+                            : 'bg-teal-500 border-teal-500'
                         }`}></div>
 
                         {/* 右侧连接线 */}
@@ -526,8 +526,8 @@ export default function EpgScrollableRow({
                             isFinished
                               ? 'bg-gray-300 dark:bg-gray-600'
                               : isPlaying
-                              ? 'bg-green-300 dark:bg-green-700'
-                              : 'bg-blue-300 dark:bg-blue-700'
+                              ? 'bg-teal-300 dark:bg-teal-300'
+                              : 'bg-teal-300 dark:bg-teal-600'
                           }`}></div>
                         )}
                       </div>
@@ -556,10 +556,10 @@ export default function EpgScrollableRow({
                         {/* 时间点 */}
                         <div className={`w-3 h-3 rounded-full border-2 z-10 ${
                           isPlaying
-                            ? 'bg-green-500 border-green-500 animate-pulse'
+                            ? 'bg-teal-500 border-teal-500 animate-pulse'
                             : isFinished
                             ? 'bg-gray-400 border-gray-400'
-                            : 'bg-blue-500 border-blue-500'
+                            : 'bg-teal-500 border-teal-500'
                         }`}></div>
 
                         {/* 连接线 - 根据状态显示不同颜色 */}
@@ -569,8 +569,8 @@ export default function EpgScrollableRow({
                               isFinished
                                 ? 'bg-gray-300 dark:bg-gray-600'
                                 : isPlaying
-                                ? 'bg-green-300 dark:bg-green-700'
-                                : 'bg-blue-300 dark:bg-blue-700'
+                                ? 'bg-teal-300 dark:bg-teal-300'
+                                : 'bg-teal-300 dark:bg-teal-600'
                             }`}
                             style={{
                               top: '0.375rem',
@@ -585,18 +585,18 @@ export default function EpgScrollableRow({
                       {/* 节目信息 */}
                       <div className={`flex-1 p-3 rounded-lg border transition-all duration-200 ${
                         isPlaying
-                          ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30'
+                          ? 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                           : isFinished
                           ? 'bg-gray-300/50 dark:bg-gray-800 border-gray-300 dark:border-gray-700'
-                          : 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500/30'
+                          : 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30'
                       }`}>
                         <div className='flex items-start justify-between mb-2'>
                           <span className={`text-xs font-medium ${
                             isPlaying
-                              ? 'text-green-600 dark:text-green-400'
+                              ? 'text-teal-400 dark:text-teal-400'
                               : isFinished
                               ? 'text-gray-500 dark:text-gray-400'
-                              : 'text-blue-600 dark:text-blue-400'
+                              : 'text-teal-500 dark:text-teal-400'
                           }`}>
                             {formatTime(program.start)}
                           </span>
@@ -606,17 +606,17 @@ export default function EpgScrollableRow({
                         </div>
                         <div className={`text-sm font-medium ${
                           isPlaying
-                            ? 'text-green-900 dark:text-green-100'
+                            ? 'text-teal-500/15 dark:text-teal-500/15'
                             : isFinished
                             ? 'text-gray-600 dark:text-gray-400'
-                            : 'text-blue-900 dark:text-blue-100'
+                            : 'text-teal-500/15 dark:text-teal-500/15'
                         }`}>
                           {program.title}
                         </div>
                         {isPlaying && (
                           <div className='mt-2 flex items-center gap-1.5'>
-                            <div className='w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse'></div>
-                            <span className='text-xs text-green-600 dark:text-green-400 font-medium'>
+                            <div className='w-1.5 h-1.5 bg-teal-500 rounded-full animate-pulse'></div>
+                            <span className='text-xs text-teal-400 dark:text-teal-400 font-medium'>
                               正在播放
                             </span>
                           </div>

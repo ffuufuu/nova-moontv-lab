@@ -83,7 +83,7 @@ function OIDCRegisterPageClient() {
         <ThemeToggle />
       </div>
       <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 backdrop-blur-xl shadow-2xl p-10 dark:border dark:border-zinc-800'>
-        <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-2 bg-clip-text drop-shadow-sm'>
+        <h1 className='text-teal-400 tracking-tight text-center text-3xl font-extrabold mb-2 bg-clip-text drop-shadow-sm'>
           {siteName}
         </h1>
         <p className='text-center text-sm text-gray-600 dark:text-gray-400 mb-8'>
@@ -92,8 +92,8 @@ function OIDCRegisterPageClient() {
 
         {/* OIDC信息显示 */}
         {oidcInfo && (
-          <div className='mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg'>
-            <p className='text-sm text-blue-700 dark:text-blue-400'>
+          <div className='mb-6 p-4 bg-teal-500/10 dark:bg-teal-500/15 border border-teal-500/30 dark:border-teal-300 rounded-lg'>
+            <p className='text-sm text-teal-600 dark:text-teal-400'>
               {oidcInfo.email && (
                 <>
                   邮箱: <strong>{oidcInfo.email}</strong>
@@ -124,7 +124,7 @@ function OIDCRegisterPageClient() {
               id='username'
               type='text'
               autoComplete='username'
-              className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
+              className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-teal-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
               placeholder='输入用户名（3-20位字母、数字、下划线）'
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -141,7 +141,7 @@ function OIDCRegisterPageClient() {
           <button
             type='submit'
             disabled={!username || loading}
-            className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
+            className='inline-flex w-full justify-center rounded-lg bg-teal-400 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-teal-400 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-50'
           >
             {loading ? '注册中...' : '完成注册'}
           </button>
@@ -151,7 +151,7 @@ function OIDCRegisterPageClient() {
             <button
               type='button'
               onClick={() => router.push('/login')}
-              className='text-sm text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 transition-colors'
+              className='text-sm text-teal-400 dark:text-teal-400 hover:text-teal-300 dark:hover:text-teal-300 transition-colors'
             >
               返回登录
             </button>

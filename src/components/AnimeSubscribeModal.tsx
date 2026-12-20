@@ -126,7 +126,7 @@ export default function AnimeSubscribeModal({
   const chipClass = (active: boolean) =>
     `px-2 py-0.5 text-xs rounded-full border transition-colors ${
       active
-        ? 'bg-green-600 text-white border-green-600'
+        ? 'bg-teal-400 text-white border-teal-400'
         : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'
     }`;
 
@@ -342,7 +342,7 @@ export default function AnimeSubscribeModal({
                 onClick={handleRecognize}
                 disabled={recognizing}
                 title='按番剧名搜索一次，识别字幕组与字幕形态'
-                className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-blue-300 dark:border-blue-500/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors disabled:opacity-50'
+                className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-teal-300 dark:border-teal-500/60 text-teal-500 dark:text-teal-400 hover:bg-teal-500/10 dark:hover:bg-teal-500/15 transition-colors disabled:opacity-50'
               >
                 {recognizing ? (
                   <Loader2 size={12} className='animate-spin' />
@@ -465,7 +465,7 @@ export default function AnimeSubscribeModal({
                 onClick={handleTest}
                 disabled={testing}
                 title='按当前表单实际搜索一次，查看能过滤到哪些集数'
-                className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-blue-300 dark:border-blue-500/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors disabled:opacity-50'
+                className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-teal-300 dark:border-teal-500/60 text-teal-500 dark:text-teal-400 hover:bg-teal-500/10 dark:hover:bg-teal-500/15 transition-colors disabled:opacity-50'
               >
                 {testing ? (
                   <Loader2 size={12} className='animate-spin' />
@@ -515,7 +515,7 @@ export default function AnimeSubscribeModal({
                             key={ep}
                             className={`px-2 py-0.5 text-xs rounded-full border ${
                               isNew
-                                ? 'bg-green-600 text-white border-green-600'
+                                ? 'bg-teal-400 text-white border-teal-400'
                                 : 'bg-gray-50 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-600'
                             }`}
                             title={isNew ? '新集数，会触发下载' : '不大于当前集数，不会下载'}
@@ -663,7 +663,7 @@ export default function AnimeSubscribeModal({
               type='button'
               onClick={handleSubmit}
               disabled={loading}
-              className='px-4 py-2 rounded-lg text-sm bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 flex items-center gap-2'
+              className='px-4 py-2 rounded-lg text-sm bg-teal-400 text-white hover:bg-teal-300 disabled:opacity-50 flex items-center gap-2'
             >
               {loading ? <Loader2 size={16} className='animate-spin' /> : null}
               添加订阅

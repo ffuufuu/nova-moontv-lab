@@ -175,7 +175,7 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
               通知中心
             </h3>
             {notifications.length > 0 && (
-              <span className='px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 rounded-full'>
+              <span className='px-2 py-0.5 text-xs font-medium bg-teal-500/15 text-teal-300 dark:bg-teal-500/15 dark:text-teal-300 rounded-full'>
                 {notifications.filter((n) => !n.read).length} 条未读
               </span>
             )}
@@ -205,15 +205,15 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
               <button
                 type='button'
                 onClick={handleOpenNotificationSettings}
-                className='mb-3 flex w-full items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-left transition-colors hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-blue-800 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 dark:focus:ring-offset-gray-900'
+                className='mb-3 flex w-full items-center gap-2 rounded-lg border border-teal-500/30 bg-teal-500/10 px-3 py-2.5 text-left transition-colors hover:bg-teal-500/15 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 dark:border-teal-300 dark:bg-teal-500/15 dark:hover:bg-teal-500/15 dark:focus:ring-offset-gray-900'
               >
-                <div className='flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'>
+                <div className='flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-teal-500/15 text-teal-500 dark:bg-teal-500/15 dark:text-teal-300'>
                   <Settings className='h-4 w-4' />
                 </div>
                 <span className='min-w-0 flex-1 text-sm text-gray-700 dark:text-gray-200'>
                   开启邮件通知或当前设备浏览器系统通知后，重要更新可在站外提醒您
                 </span>
-                <span className='shrink-0 text-xs font-medium text-blue-700 dark:text-blue-200'>
+                <span className='shrink-0 text-xs font-medium text-teal-600 dark:text-teal-500/30'>
                   去配置
                 </span>
               </button>
@@ -221,7 +221,7 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
 
           {loading ? (
             <div className='flex items-center justify-center py-12'>
-              <div className='w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full animate-spin'></div>
+              <div className='w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin'></div>
             </div>
           ) : notifications.length === 0 ? (
             <div className='flex flex-1 flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400'>
@@ -236,13 +236,13 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
                   className={`group relative p-4 rounded-lg border transition-all cursor-pointer ${
                     notification.read
                       ? 'bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700'
-                      : 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                      : 'bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30 dark:border-teal-300'
                   } hover:shadow-md`}
                   onClick={() => handleNotificationClick(notification)}
                 >
                   {/* 未读标识 */}
                   {!notification.read && (
-                    <div className='absolute top-4 right-4 w-2 h-2 bg-green-500 rounded-full'></div>
+                    <div className='absolute top-4 right-4 w-2 h-2 bg-teal-500 rounded-full'></div>
                   )}
 
                   {/* 通知内容 */}
@@ -271,7 +271,7 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
                         className='p-1.5 rounded-full bg-white dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors'
                         title='标记为已读'
                       >
-                        <Check className='w-3.5 h-3.5 text-green-600 dark:text-green-400' />
+                        <Check className='w-3.5 h-3.5 text-teal-400 dark:text-teal-400' />
                       </button>
                     )}
                     <button

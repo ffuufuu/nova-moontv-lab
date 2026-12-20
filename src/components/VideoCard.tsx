@@ -1412,7 +1412,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                 </div>
               ) : (
                 <div
-                  className='absolute top-2 right-2 bg-pink-500 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out group-hover:scale-110'
+                  className='absolute top-2 right-2 bg-teal-500 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shadow-md transition-all duration-300 ease-out group-hover:scale-110'
                   style={
                     {
                       WebkitUserSelect: 'none',
@@ -1548,7 +1548,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                   <span
                     className={`inline-block border rounded px-1 py-0.5 text-[8px] text-white/90 bg-black/60 ${
                       actualSource === 'xiaoya'
-                        ? 'border-blue-500'
+                        ? 'border-teal-500'
                         : isNetdiskSource(actualSource)
                         ? 'border-purple-500'
                         : actualSource === 'openlist' ||
@@ -1971,7 +1971,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                             <span
                               className={`inline-block border rounded px-1 py-0.5 text-[8px] text-white/90 bg-black/30 backdrop-blur-sm ${
                                 actualSource === 'xiaoya'
-                                  ? 'border-blue-500'
+                                  ? 'border-teal-500'
                                   : isNetdiskSource(actualSource)
                                   ? 'border-purple-500'
                                   : actualSource === 'openlist' ||
@@ -2095,7 +2095,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                   }}
                 >
                   <div
-                    className='h-full bg-green-500 transition-all duration-500 ease-out'
+                    className='h-full bg-teal-500 transition-all duration-500 ease-out'
                     style={
                       {
                         width: `${progress}%`,
@@ -2138,7 +2138,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
                   }
                 >
                   <span
-                    className='block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 transition-colors duration-300 ease-in-out group-hover:text-green-600 dark:group-hover:text-green-400 peer'
+                    className='block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 transition-colors duration-300 ease-in-out group-hover:text-teal-400 dark:group-hover:text-teal-400 peer'
                     style={
                       {
                         WebkitUserSelect: 'none',
@@ -2289,7 +2289,7 @@ const VideoCard = forwardRef<VideoCardHandle, VideoCardProps>(
           }}
         />
         {animeSubscribeToast ? (
-          <div className='fixed bottom-24 left-1/2 z-[10001] -translate-x-1/2 rounded-full bg-green-600 px-4 py-2 text-sm text-white shadow-lg'>
+          <div className='fixed bottom-24 left-1/2 z-[10001] -translate-x-1/2 rounded-full bg-teal-400 px-4 py-2 text-sm text-white shadow-lg'>
             {animeSubscribeToast}
           </div>
         ) : null}

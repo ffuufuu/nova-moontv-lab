@@ -1640,7 +1640,7 @@ function DuanjuPlayClient() {
         <p>{error}</p>
         <button
           onClick={goBack}
-          className='rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-black'
+          className='rounded-full bg-teal-500 px-5 py-2 text-sm font-semibold text-black'
         >
           返回
         </button>

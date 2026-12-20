@@ -203,12 +203,12 @@ export default function TVMePage() {
           <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,rgba(244,63,94,0.25),transparent_34%),radial-gradient(circle_at_85%_0%,rgba(67,56,202,0.28),transparent_30%)]' />
           <div className='relative grid gap-10 lg:grid-cols-[1fr_340px]'>
             <div>
-              <div className='inline-flex items-center gap-3 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-5 py-2 text-xl font-bold text-emerald-200'>
+              <div className='inline-flex items-center gap-3 rounded-full border border-teal-400/30 bg-teal-500/15 px-5 py-2 text-xl font-bold text-teal-500/30'>
                 <BadgeCheck className='h-6 w-6' />
                 已登录电视端
               </div>
               <div className='mt-8 flex items-center gap-7'>
-                <div className='flex h-28 w-28 shrink-0 items-center justify-center rounded-[32px] bg-gradient-to-br from-rose-500 to-indigo-600 text-6xl font-black text-white shadow-2xl shadow-rose-950/50'>
+                <div className='flex h-28 w-28 shrink-0 items-center justify-center rounded-[32px] bg-gradient-to-br from-rose-500 to-teal-600 text-6xl font-black text-white shadow-2xl shadow-rose-950/50'>
                   {avatarText}
                 </div>
                 <div>
@@ -233,7 +233,7 @@ export default function TVMePage() {
                 </div>
                 <div className='rounded-[28px] border border-white/10 bg-white/[0.06] p-6'>
                   <div className='flex items-center gap-3 text-xl font-bold text-slate-300'>
-                    <Clock3 className='h-6 w-6 text-indigo-300' />
+                    <Clock3 className='h-6 w-6 text-teal-300' />
                     登录时间
                   </div>
                   <div className='mt-4 text-3xl font-black text-white'>
@@ -280,16 +280,16 @@ export default function TVMePage() {
             </aside>
           </div>
 
-          <div className='relative mt-10 overflow-hidden rounded-[34px] border border-indigo-300/20 bg-indigo-950/35 p-7'>
+          <div className='relative mt-10 overflow-hidden rounded-[34px] border border-teal-300/20 bg-teal-900/40 p-7'>
             <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_8%_0%,rgba(99,102,241,0.35),transparent_34%),radial-gradient(circle_at_95%_10%,rgba(16,185,129,0.22),transparent_28%)]' />
             <div className='relative flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between'>
               <div className='max-w-2xl'>
-                <div className='inline-flex items-center gap-3 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-4 py-2 text-lg font-black text-emerald-200'>
+                <div className='inline-flex items-center gap-3 rounded-full border border-teal-300/25 bg-teal-400/10 px-4 py-2 text-lg font-black text-teal-500/30'>
                   <Wifi className='h-6 w-6' />
                   局域网直连
                 </div>
                 <h2 className='mt-5 flex items-center gap-3 text-4xl font-black tracking-tight text-white'>
-                  <QrCode className='h-10 w-10 text-indigo-200' />
+                  <QrCode className='h-10 w-10 text-teal-200' />
                   手机扫码遥控
                 </h2>
                 <p className='mt-4 text-xl leading-relaxed text-slate-300'>
@@ -298,7 +298,7 @@ export default function TVMePage() {
 
                 {localRemoteUrl ? (
                   <div className='mt-6 rounded-3xl border border-white/10 bg-black/30 p-5'>
-                    <div className='text-base font-bold text-indigo-200'>遥控地址</div>
+                    <div className='text-base font-bold text-teal-200'>遥控地址</div>
                     <div className='mt-2 break-all font-mono text-lg font-black text-white'>
                       {localRemoteUrl}
                     </div>

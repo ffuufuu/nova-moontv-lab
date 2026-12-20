@@ -1423,8 +1423,8 @@ function LivePageClient() {
     `inline-flex h-7 w-7 items-center justify-center rounded-md border flex-shrink-0 transition-colors ${disabled
       ? 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
       : active
-        ? 'border-green-500 text-green-600 dark:border-green-500 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20'
-        : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-green-500 hover:text-green-600 dark:hover:border-green-500 dark:hover:text-green-400'
+        ? 'border-teal-500 text-teal-400 dark:border-teal-500 dark:text-teal-400 hover:bg-teal-500/10 dark:hover:bg-teal-500/15'
+        : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-teal-500 hover:text-teal-400 dark:hover:border-teal-500 dark:hover:text-teal-400'
     }`
   );
 
@@ -2466,17 +2466,17 @@ function LivePageClient() {
                 <>
                   {/* 动画直播图标 */}
                   <div className='relative mb-8'>
-                    <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
+                    <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-teal-500 to-teal-400 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
                       <div className='text-white text-4xl'>📺</div>
                       {/* 旋转光环 */}
-                      <div className='absolute -inset-2 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl opacity-20 animate-spin'></div>
+                      <div className='absolute -inset-2 bg-gradient-to-r from-teal-500 to-teal-400 rounded-2xl opacity-20 animate-spin'></div>
                     </div>
 
                     {/* 浮动粒子效果 */}
                     <div className='absolute top-0 left-0 w-full h-full pointer-events-none'>
-                      <div className='absolute top-2 left-2 w-2 h-2 bg-green-400 rounded-full animate-bounce'></div>
+                      <div className='absolute top-2 left-2 w-2 h-2 bg-teal-400 rounded-full animate-bounce'></div>
                       <div
-                        className='absolute top-4 right-4 w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce'
+                        className='absolute top-4 right-4 w-1.5 h-1.5 bg-teal-400 rounded-full animate-bounce'
                         style={{ animationDelay: '0.5s' }}
                       ></div>
                       <div
@@ -2490,15 +2490,15 @@ function LivePageClient() {
                   <div className='mb-6 w-80 mx-auto'>
                     <div className='flex justify-center space-x-2 mb-4'>
                       <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'loading' ? 'bg-green-500 scale-125' : 'bg-green-500'
+                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'loading' ? 'bg-teal-500 scale-125' : 'bg-teal-500'
                           }`}
                       ></div>
                       <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'fetching' ? 'bg-green-500 scale-125' : 'bg-green-500'
+                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'fetching' ? 'bg-teal-500 scale-125' : 'bg-teal-500'
                           }`}
                       ></div>
                       <div
-                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'ready' ? 'bg-green-500 scale-125' : 'bg-gray-300'
+                        className={`w-3 h-3 rounded-full transition-all duration-500 ${loadingStage === 'ready' ? 'bg-teal-500 scale-125' : 'bg-gray-300'
                           }`}
                       ></div>
                     </div>
@@ -2506,7 +2506,7 @@ function LivePageClient() {
                     {/* 进度条 */}
                     <div className='w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden'>
                       <div
-                        className='h-full bg-gradient-to-r from-green-500 to-emerald-600 rounded-full transition-all duration-1000 ease-out'
+                        className='h-full bg-gradient-to-r from-teal-500 to-teal-400 rounded-full transition-all duration-1000 ease-out'
                         style={{
                           width:
                             loadingStage === 'loading' ? '33%' : loadingStage === 'fetching' ? '66%' : '100%',
@@ -2573,7 +2573,7 @@ function LivePageClient() {
             <div className='space-y-3'>
               <button
                 onClick={() => window.location.reload()}
-                className='flex w-full items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-cyan-600 text-white rounded-xl font-medium hover:from-blue-600 hover:to-cyan-700 transform hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-xl'
+                className='flex w-full items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl font-medium hover:from-teal-500 hover:to-teal-700 transform hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-xl'
               >
                 <RefreshCw className='h-4 w-4 flex-shrink-0' />
                 重新尝试
@@ -2591,7 +2591,7 @@ function LivePageClient() {
         {/* 第一行：页面标题 */}
         <div className='py-1'>
           <h1 className='text-xl font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 max-w-[80%]'>
-            <Radio className='w-5 h-5 text-blue-500 flex-shrink-0' />
+            <Radio className='w-5 h-5 text-teal-500 flex-shrink-0' />
             <div className='min-w-0 flex-1'>
               <div className='truncate'>
                 {currentSource?.name}
@@ -2645,7 +2645,7 @@ function LivePageClient() {
               <div
                 className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full transition-all duration-200 ${isChannelListCollapsed
                   ? 'bg-orange-400 animate-pulse'
-                  : 'bg-green-400'
+                  : 'bg-teal-400'
                   }`}
               ></div>
             </button>
@@ -2706,9 +2706,9 @@ function LivePageClient() {
                         legacy={
                           <>
                             <div className='relative mb-8'>
-                              <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
+                              <div className='relative mx-auto w-24 h-24 bg-gradient-to-r from-teal-500 to-teal-400 rounded-2xl shadow-2xl flex items-center justify-center transform hover:scale-105 transition-transform duration-300'>
                                 <div className='text-white text-4xl'>📺</div>
-                                <div className='absolute -inset-2 bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl opacity-20 animate-spin'></div>
+                                <div className='absolute -inset-2 bg-gradient-to-r from-teal-500 to-teal-400 rounded-2xl opacity-20 animate-spin'></div>
                               </div>
                             </div>
                             <div className='space-y-2'>
@@ -2909,8 +2909,8 @@ function LivePageClient() {
                     onClick={() => setActiveTab('channels')}
                     className={`flex-1 py-3 px-6 text-center cursor-pointer transition-all duration-200 font-medium
                       ${activeTab === 'channels'
-                        ? 'text-green-600 dark:text-green-400'
-                        : 'text-gray-700 hover:text-green-600 bg-black/5 dark:bg-white/5 dark:text-gray-300 dark:hover:text-green-400 hover:bg-black/3 dark:hover:bg-white/3'
+                        ? 'text-teal-400 dark:text-teal-400'
+                        : 'text-gray-700 hover:text-teal-400 bg-black/5 dark:bg-white/5 dark:text-gray-300 dark:hover:text-teal-400 hover:bg-black/3 dark:hover:bg-white/3'
                       }
                     `.trim()}
                   >
@@ -2920,8 +2920,8 @@ function LivePageClient() {
                     onClick={() => setActiveTab('sources')}
                     className={`flex-1 py-3 px-6 text-center cursor-pointer transition-all duration-200 font-medium
                       ${activeTab === 'sources'
-                        ? 'text-green-600 dark:text-green-400'
-                        : 'text-gray-700 hover:text-green-600 bg-black/5 dark:bg-white/5 dark:text-gray-300 dark:hover:text-green-400 hover:bg-black/3 dark:hover:bg-white/3'
+                        ? 'text-teal-400 dark:text-teal-400'
+                        : 'text-gray-700 hover:text-teal-400 bg-black/5 dark:bg-white/5 dark:text-gray-300 dark:hover:text-teal-400 hover:bg-black/3 dark:hover:bg-white/3'
                       }
                     `.trim()}
                   >
@@ -2941,7 +2941,7 @@ function LivePageClient() {
                           onChange={(e) => handleSearch(e.target.value)}
                           placeholder='搜索频道...'
                           disabled={isSwitchingSource}
-                          className={`w-full px-3 py-2 pl-9 text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all ${
+                          className={`w-full px-3 py-2 pl-9 text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all ${
                             isSwitchingSource ? 'opacity-50 cursor-not-allowed' : ''
                           }`}
                         />
@@ -3032,8 +3032,8 @@ function LivePageClient() {
                                  ${isSwitchingSource
                                   ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50'
                                   : selectedGroup === group
-                                    ? 'text-green-500 dark:text-green-400'
-                                    : 'text-gray-700 hover:text-green-600 dark:text-gray-300 dark:hover:text-green-400'
+                                    ? 'text-teal-500 dark:text-teal-400'
+                                    : 'text-gray-700 hover:text-teal-400 dark:text-gray-300 dark:hover:text-teal-400'
                                 }
                                `.trim()}
                             >
@@ -3041,7 +3041,7 @@ function LivePageClient() {
                                 {group}
                               </div>
                               {selectedGroup === group && !isSwitchingSource && (
-                                <div className='absolute bottom-0 left-0 right-0 h-0.5 bg-green-500 dark:bg-green-400' />
+                                <div className='absolute bottom-0 left-0 right-0 h-0.5 bg-teal-500 dark:bg-teal-400' />
                               )}
                             </button>
                           ))}
@@ -3068,7 +3068,7 @@ function LivePageClient() {
                                 className={`w-full p-3 rounded-lg text-left transition-all duration-200 ${isSwitchingSource
                                   ? 'opacity-50 cursor-not-allowed'
                                   : isActive
-                                    ? 'bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700'
+                                    ? 'bg-teal-500/15 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-300'
                                     : 'hover:bg-gray-100 dark:hover:bg-gray-700'
                                   }`}
                               >
@@ -3095,7 +3095,7 @@ function LivePageClient() {
                                           title={testLabel}
                                           className={`flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] leading-none ${
                                             testResult?.status === 'ok'
-                                              ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                                              ? 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-300'
                                               : testResult?.status === 'fail'
                                                 ? 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300'
                                                 : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
@@ -3150,7 +3150,7 @@ function LivePageClient() {
                                 className={`w-full p-3 rounded-lg text-left transition-all duration-200 ${isSwitchingSource
                                   ? 'opacity-50 cursor-not-allowed'
                                   : hasActiveChild
-                                    ? 'bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700'
+                                    ? 'bg-teal-500/15 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-300'
                                     : 'hover:bg-gray-100 dark:hover:bg-gray-700'
                                   }`}
                               >
@@ -3179,7 +3179,7 @@ function LivePageClient() {
                                       ) : bestLine ? (
                                         <span
                                           title={`推荐线路${bestLineIndex + 1}${bestLineLabel ? ` ${bestLineLabel}` : ''}`}
-                                          className='flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] leading-none bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                                          className='flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] leading-none bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-300'
                                         >
                                           {`推荐${bestLineIndex + 1}${bestLineSpeed ? ` ${bestLineSpeed}` : ''}`}
                                         </span>
@@ -3247,7 +3247,7 @@ function LivePageClient() {
                                           isSwitchingSource
                                             ? 'opacity-50 cursor-not-allowed'
                                             : isActive
-                                              ? 'bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700'
+                                              ? 'bg-teal-500/15 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-300'
                                               : 'hover:bg-gray-100 dark:hover:bg-gray-700'
                                         }`}
                                       >
@@ -3262,7 +3262,7 @@ function LivePageClient() {
                                                 title={testLabel}
                                                 className={`min-w-0 truncate ${
                                                   testResult?.status === 'ok'
-                                                    ? 'text-green-600 dark:text-green-400'
+                                                    ? 'text-teal-400 dark:text-teal-400'
                                                     : testResult?.status === 'fail'
                                                       ? 'text-red-500 dark:text-red-400'
                                                       : 'text-amber-600 dark:text-amber-400'
@@ -3272,12 +3272,12 @@ function LivePageClient() {
                                               </span>
                                             )}
                                             {isBestLine && (
-                                              <span className='flex-shrink-0 whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-green-700 dark:bg-green-900/40 dark:text-green-300'>
+                                              <span className='flex-shrink-0 whitespace-nowrap rounded bg-teal-500/15 px-2 py-0.5 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-300'>
                                                 推荐
                                               </span>
                                             )}
                                             {isActive && (
-                                              <span className='flex-shrink-0 whitespace-nowrap text-green-600 dark:text-green-400'>
+                                              <span className='flex-shrink-0 whitespace-nowrap text-teal-400 dark:text-teal-400'>
                                                 当前播放
                                               </span>
                                             )}
@@ -3337,7 +3337,7 @@ function LivePageClient() {
                               onClick={() => !isCurrentSource && handleSourceChange(source)}
                               className={`flex items-start gap-3 px-2 py-3 rounded-lg transition-all select-none duration-200 relative
                                 ${isCurrentSource
-                                  ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30 border'
+                                  ? 'bg-teal-500/10 dark:bg-teal-500/20 border-teal-500/30 border'
                                   : 'hover:bg-gray-200/50 dark:hover:bg-white/10 hover:scale-[1.02] cursor-pointer'
                                 }`.trim()}
                             >
@@ -3358,7 +3358,7 @@ function LivePageClient() {
 
                               {/* 当前标识 */}
                               {isCurrentSource && (
-                                <div className='absolute top-2 right-2 w-2 h-2 bg-green-500 rounded-full'></div>
+                                <div className='absolute top-2 right-2 w-2 h-2 bg-teal-500 rounded-full'></div>
                               )}
                             </div>
                           );

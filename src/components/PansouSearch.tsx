@@ -66,13 +66,13 @@ export const CLOUD_TYPE_NAMES: Record<string, string> = {
 
 // 网盘类型颜色
 const CLOUD_TYPE_COLORS: Record<string, string> = {
-  baidu: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
+  baidu: 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15 dark:text-teal-500/30',
   aliyun:
     'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
   quark:
     'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200',
   tianyi: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
-  uc: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',
+  uc: 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-500/30',
   mobile: 'bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-200',
   '115':
     'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200',
@@ -147,8 +147,8 @@ interface StoredCloudCheckState {
 
 const CHECK_STATUS_STYLE: Record<CheckItemStatus, string> = {
   pending: 'bg-gray-100 text-gray-700 dark:bg-gray-700/50 dark:text-gray-200',
-  checking: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200',
-  valid: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-200',
+  checking: 'bg-teal-500/15 text-teal-600 dark:bg-teal-500/15 dark:text-teal-500/30',
+  valid: 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-500/30',
   invalid: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200',
   unknown:
     'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-200',
@@ -385,7 +385,7 @@ export default function PansouSearch({
   const magnetHealthBadgeClass = (level: MagnetHealthLevel) => {
     switch (level) {
       case 'good':
-        return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
+        return 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-300';
       case 'ok':
         return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200';
       case 'risk':
@@ -726,7 +726,7 @@ export default function PansouSearch({
       return (
         <div className='flex items-center justify-center py-12'>
           <div className='text-center'>
-            <Loader2 className='mx-auto h-8 w-8 animate-spin text-green-600 dark:text-green-400' />
+            <Loader2 className='mx-auto h-8 w-8 animate-spin text-teal-400 dark:text-teal-400' />
             <p className='mt-4 text-sm text-gray-600 dark:text-gray-400'>
               正在搜索网盘资源...
             </p>
@@ -745,7 +745,7 @@ export default function PansouSearch({
             </p>
             <button
               onClick={searchPansou}
-              className='mt-4 inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors'
+              className='mt-4 inline-flex items-center gap-2 px-4 py-2 bg-teal-400 hover:bg-teal-300 text-white text-sm font-medium rounded-lg transition-colors'
             >
               <RefreshCw className='h-4 w-4' />
               重试
@@ -787,7 +787,7 @@ export default function PansouSearch({
         {/* 搜索结果统计 */}
         <div className='text-sm text-gray-600 dark:text-gray-400'>
           找到{' '}
-          <span className='font-semibold text-green-600 dark:text-green-400'>
+          <span className='font-semibold text-teal-400 dark:text-teal-400'>
             {results.total}
           </span>{' '}
           个资源
@@ -812,7 +812,7 @@ export default function PansouSearch({
                   onClick={() => setSelectedType('all')}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
                     selectedType === 'all'
-                      ? 'bg-green-600 text-white dark:bg-green-600'
+                      ? 'bg-teal-400 text-white dark:bg-teal-400'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                   }`}
                 >
@@ -827,7 +827,7 @@ export default function PansouSearch({
                       onClick={() => setSelectedType(type)}
                       className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
                         selectedType === type
-                          ? 'bg-green-600 text-white dark:bg-green-600'
+                          ? 'bg-teal-400 text-white dark:bg-teal-400'
                           : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                       }`}
                     >
@@ -878,7 +878,7 @@ export default function PansouSearch({
                     <button
                       onClick={() => handleStartCheck(cloudType, links)}
                       disabled={isCheckingThisType}
-                      className='px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs transition-colors disabled:opacity-60'
+                      className='px-3 py-1 rounded-md bg-teal-500 hover:bg-teal-600 text-white text-xs transition-colors disabled:opacity-60'
                     >
                       {cloudCheckTask
                         ? cloudCheckTask.status === 'running'
@@ -908,7 +908,7 @@ export default function PansouSearch({
                 {sortedLinks.map((link: PansouLink, index: number) => (
                   <div
                     key={`${cloudType}-${index}`}
-                    className='p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-green-400 dark:hover:border-green-600 transition-colors'
+                    className='p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-teal-400 dark:hover:border-teal-400 transition-colors'
                   >
                     {/* 资源标题 */}
                     {link.note && (
@@ -968,7 +968,7 @@ export default function PansouSearch({
                                 handleNetdiskInstantPlay(cloudType, link)
                               }
                               disabled={playingUrl === link.url}
-                              className='px-2 py-1 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs transition-colors disabled:opacity-60'
+                              className='px-2 py-1 rounded-md bg-teal-400 hover:bg-teal-300 text-white text-xs transition-colors disabled:opacity-60'
                               title='播放'
                             >
                               {playingUrl === link.url ? '处理中...' : '播放'}
@@ -977,7 +977,7 @@ export default function PansouSearch({
                               <button
                                 onClick={() => handleQuarkTransfer(link)}
                                 disabled={transferingUrl === link.url}
-                                className='px-2 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-xs transition-colors disabled:opacity-60'
+                                className='px-2 py-1 rounded-md bg-teal-500 hover:bg-teal-600 text-white text-xs transition-colors disabled:opacity-60'
                                 title='转存到配置目录'
                               >
                                 {transferingUrl === link.url
@@ -992,7 +992,7 @@ export default function PansouSearch({
                             <button
                               onClick={() => handleOpenDownloadDialog(link)}
                               disabled={downloadingUrl === link.url}
-                              className='flex items-center gap-1.5 px-2 py-1 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs transition-colors disabled:opacity-60'
+                              className='flex items-center gap-1.5 px-2 py-1 rounded-md bg-teal-400 hover:bg-teal-300 text-white text-xs transition-colors disabled:opacity-60'
                               title='存到私人影库'
                             >
                               {downloadingUrl === link.url ? (
@@ -1053,7 +1053,7 @@ export default function PansouSearch({
                           title='复制链接'
                         >
                           {copiedUrl === link.url ? (
-                            <span className='text-xs text-green-600 dark:text-green-400'>
+                            <span className='text-xs text-teal-400 dark:text-teal-400'>
                               已复制
                             </span>
                           ) : (
@@ -1156,7 +1156,7 @@ export default function PansouSearch({
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder='请输入资源名称'
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               autoFocus
             />
             <label className='mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300'>
@@ -1165,7 +1165,7 @@ export default function PansouSearch({
             <select
               value={downloadTool}
               onChange={(e) => setDownloadTool(e.target.value as DownloadTool)}
-              className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+              className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
             >
               {downloadToolOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1185,7 +1185,7 @@ export default function PansouSearch({
               value={downloadPath}
               onChange={(e) => setDownloadPath(e.target.value)}
               placeholder='留空使用离线下载目录'
-              className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+              className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
             />
             <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
               可选；最终保存到「该目录/资源名称」
@@ -1200,7 +1200,7 @@ export default function PansouSearch({
               <button
                 onClick={handleConfirmDownload}
                 disabled={!customName.trim()}
-                className='px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+                className='px-4 py-2 rounded-lg bg-teal-400 text-white hover:bg-teal-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
               >
                 确定
               </button>

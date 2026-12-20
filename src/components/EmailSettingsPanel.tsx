@@ -54,8 +54,8 @@ function Toggle({
       aria-label={label}
       onClick={onChange}
       disabled={disabled}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-900 ${
-        checked ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-900 ${
+        checked ? 'bg-teal-500' : 'bg-gray-200 dark:bg-gray-700'
       }`}
     >
       <span
@@ -64,7 +64,7 @@ function Toggle({
         }`}
       >
         {busy ? (
-          <span className='h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent' />
+          <span className='h-3 w-3 animate-spin rounded-full border-2 border-teal-500 border-t-transparent' />
         ) : null}
       </span>
     </button>
@@ -133,7 +133,7 @@ export function EmailSettingsPanel({
         >
           <div className='mb-6 flex items-start justify-between gap-4'>
             <div>
-              <div className='mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300'>
+              <div className='mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/15 text-teal-500 dark:bg-teal-500/15 dark:text-teal-300'>
                 <Bell className='h-5 w-5' />
               </div>
               <h3 className='text-xl font-bold text-gray-900 dark:text-gray-100'>
@@ -145,7 +145,7 @@ export function EmailSettingsPanel({
             </div>
             <button
               onClick={onClose}
-              className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:hover:bg-gray-800'
+              className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:hover:bg-gray-800'
               aria-label='关闭通知设置'
             >
               <X className='h-5 w-5' />
@@ -162,7 +162,7 @@ export function EmailSettingsPanel({
                   key={item.key}
                   type='button'
                   onClick={() => setNotificationTab(item.key)}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/70 ${
                     active
                       ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white'
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
@@ -218,7 +218,7 @@ export function EmailSettingsPanel({
                     onChange={(e) => onUserEmailChange(e.target.value)}
                     placeholder='输入您的邮箱地址'
                     disabled={emailSettingsSaving}
-                    className='mb-4 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white'
+                    className='mb-4 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white'
                   />
 
                   <div className='flex items-center justify-between gap-4 rounded-xl bg-white p-3 dark:bg-gray-900/70'>
@@ -244,7 +244,7 @@ export function EmailSettingsPanel({
               {notificationTab === 'push' && (
                 <section className='rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800'>
                   <div className='mb-4 flex items-start gap-3'>
-                    <div className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-300'>
+                    <div className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300'>
                       <MonitorSmartphone className='h-5 w-5' />
                     </div>
                     <div className='min-w-0 flex-1'>
@@ -267,7 +267,7 @@ export function EmailSettingsPanel({
                   <div className='space-y-2 rounded-xl bg-white p-3 dark:bg-gray-900/70'>
                     <div className='flex items-center justify-between gap-3 text-sm'>
                       <span className='text-gray-600 dark:text-gray-400'>当前设备</span>
-                      <span className={`font-medium ${pushNotificationsSupported ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                      <span className={`font-medium ${pushNotificationsSupported ? 'text-teal-400 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'}`}>
                         {pushNotificationsSupported ? '可用' : '需支持或授权'}
                       </span>
                     </div>
@@ -304,7 +304,7 @@ export function EmailSettingsPanel({
                     <div className='space-y-3 rounded-xl bg-white p-3 dark:bg-gray-900/70'>
                       <div className='flex items-center justify-between gap-3 text-sm'>
                         <span className='text-gray-600 dark:text-gray-400'>绑定状态</span>
-                        <span className={`font-medium ${telegramBound ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        <span className={`font-medium ${telegramBound ? 'text-teal-400 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'}`}>
                           {telegramBound ? `已绑定${telegramUsername ? ` @${telegramUsername}` : ''}` : '未绑定'}
                         </span>
                       </div>
@@ -360,7 +360,7 @@ export function EmailSettingsPanel({
               <button
                 onClick={onSave}
                 disabled={emailSettingsSaving}
-                className='mt-[10px] flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-blue-400 dark:focus:ring-offset-gray-900 dark:disabled:bg-blue-500'
+                className='mt-[10px] flex w-full items-center justify-center gap-2 rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-teal-400 dark:focus:ring-offset-gray-900 dark:disabled:bg-teal-500'
               >
                 {emailSettingsSaving ? (
                   <>
@@ -377,7 +377,7 @@ export function EmailSettingsPanel({
                   role={statusType === 'error' ? 'alert' : 'status'}
                   className={`text-center text-xs ${
                     statusType === 'success'
-                      ? 'text-green-600 dark:text-green-400'
+                      ? 'text-teal-400 dark:text-teal-400'
                       : 'text-red-600 dark:text-red-400'
                   }`}
                 >
@@ -387,9 +387,9 @@ export function EmailSettingsPanel({
             </>
           )}
 
-          <div className='mt-6 flex gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20'>
-            <Info className='mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300' />
-            <p className='text-xs leading-5 text-blue-800 dark:text-blue-200'>
+          <div className='mt-6 flex gap-2 rounded-xl border border-teal-500/30 bg-teal-500/10 p-3 dark:border-teal-300 dark:bg-teal-500/15'>
+            <Info className='mt-0.5 h-4 w-4 shrink-0 text-teal-500 dark:text-teal-300' />
+            <p className='text-xs leading-5 text-teal-300 dark:text-teal-500/30'>
               邮件通知需要管理员配置邮件服务；浏览器系统通知需要当前浏览器授权。
             </p>
           </div>

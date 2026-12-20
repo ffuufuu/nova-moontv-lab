@@ -236,12 +236,12 @@ export default function MovieRequestPage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleSearch();
                 }}
-                className='flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
+                className='flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <button
                 onClick={handleSearch}
                 disabled={!searchKeyword.trim() || isSearching}
-                className='px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed'
+                className='px-6 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed'
               >
                 {isSearching ? '搜索中...' : '搜索'}
               </button>
@@ -257,7 +257,7 @@ export default function MovieRequestPage() {
             </h2>
             {loadingMyRequests ? (
               <div className='flex justify-center py-8'>
-                <div className='w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin' />
+                <div className='w-5 h-5 border-2 border-teal-500 border-t-transparent rounded-full animate-spin' />
               </div>
             ) : myRequests.length === 0 ? (
               <div className='text-center py-8 text-gray-500 dark:text-gray-400'>
@@ -290,7 +290,7 @@ export default function MovieRequestPage() {
                       </p>
                       <div className={`text-xs px-2 py-1 rounded text-center ${
                         request.status === 'fulfilled'
-                          ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                          ? 'bg-teal-500/15 dark:bg-teal-500/15 text-teal-300 dark:text-teal-300'
                           : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300'
                       }`}>
                         {request.status === 'fulfilled' ? '已上架' : '待处理'}
@@ -332,7 +332,7 @@ export default function MovieRequestPage() {
                   <button
                     onClick={() => handleRequest(item)}
                     disabled={submitting || !isFeatureEnabled}
-                    className='w-full px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                    className='w-full px-3 py-1.5 text-sm bg-teal-500 hover:bg-teal-600 text-white rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
                   >
                     {submitting ? '处理中...' : !isFeatureEnabled ? '功能已关闭' : '求片'}
                   </button>
@@ -353,7 +353,7 @@ export default function MovieRequestPage() {
           <div className='bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-sm w-full p-6'>
             <div className='flex justify-center mb-4'>
               {alertModal.type === 'success' ? (
-                <CheckCircle className='w-12 h-12 text-green-500' />
+                <CheckCircle className='w-12 h-12 text-teal-500' />
               ) : (
                 <AlertCircle className='w-12 h-12 text-red-500' />
               )}
@@ -366,7 +366,7 @@ export default function MovieRequestPage() {
             </p>
             <button
               onClick={() => setAlertModal({ ...alertModal, isOpen: false })}
-              className='w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg'
+              className='w-full px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg'
             >
               确定
             </button>
@@ -391,7 +391,7 @@ export default function MovieRequestPage() {
             </p>
             {loadingSeasons ? (
               <div className='flex justify-center py-8'>
-                <div className='w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin' />
+                <div className='w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full animate-spin' />
               </div>
             ) : (
               <div className='space-y-2 mb-4 max-h-60 overflow-y-auto'>
@@ -401,7 +401,7 @@ export default function MovieRequestPage() {
                     onClick={() => setSelectedSeason(season.season_number)}
                     className={`w-full p-3 rounded-lg text-left transition-colors ${
                       selectedSeason === season.season_number
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-teal-500 text-white'
                         : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700'
                     }`}
                   >
@@ -419,7 +419,7 @@ export default function MovieRequestPage() {
               </button>
               <button
                 onClick={handleSeasonConfirm}
-                className='flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg'
+                className='flex-1 px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg'
               >
                 确认
               </button>

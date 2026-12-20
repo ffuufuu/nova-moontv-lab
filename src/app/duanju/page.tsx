@@ -499,7 +499,7 @@ function DuanjuPageClient() {
                         onClick={() => handleSourceChange(source.key)}
                         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
                           selectedSource === source.key
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-teal-500 text-white'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
@@ -585,7 +585,7 @@ function DuanjuPageClient() {
 
             {isLoadingVideos && currentPage === 1 ? (
               <div className='flex justify-center items-center h-40'>
-                <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500'></div>
+                <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500'></div>
               </div>
             ) : videos.length === 0 ? (
               <div className='text-center text-gray-500 py-8 dark:text-gray-400'>
@@ -621,7 +621,7 @@ function DuanjuPageClient() {
 
                 <div ref={loadMoreRef} className='flex justify-center items-center py-8'>
                   {isLoadingVideos && (
-                    <div className='animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500'></div>
+                    <div className='animate-spin rounded-full h-6 w-6 border-b-2 border-teal-500'></div>
                   )}
                   {!hasMore && videos.length > 0 && (
                     <span className='text-sm text-gray-500 dark:text-gray-400'>
@@ -638,7 +638,7 @@ function DuanjuPageClient() {
       {/* 置顶（返回顶部）悬浮按钮 */}
       <button
         onClick={scrollToTop}
-        className={`fixed bottom-20 md:bottom-6 right-6 z-[500] w-12 h-12 bg-green-500/90 hover:bg-green-500 text-white rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 ease-in-out flex items-center justify-center group ${
+        className={`fixed bottom-20 md:bottom-6 right-6 z-[500] w-12 h-12 bg-teal-500/90 hover:bg-teal-500 text-white rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 ease-in-out flex items-center justify-center group ${
           showBackToTop
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 translate-y-4 pointer-events-none'

@@ -400,7 +400,7 @@ export default function DanmakuFilterSettings({
                           className={`inline-flex items-center self-start text-xs px-2.5 py-1 rounded-full font-medium ${
                             rule.type === 'regex'
                               ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
-                              : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                              : 'bg-teal-500/15 dark:bg-teal-500/15 text-teal-600 dark:text-teal-300'
                           }`}
                         >
                           {rule.type === 'regex' ? '🔧 正则' : '💬 普通'}

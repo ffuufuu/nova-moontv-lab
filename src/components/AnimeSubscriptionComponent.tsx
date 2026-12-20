@@ -51,7 +51,7 @@ const Switch = ({ checked, onChange, disabled }: { checked: boolean; onChange: (
     onClick={() => onChange(!checked)}
     className={`
       relative inline-flex h-6 w-11 items-center rounded-full transition-colors
-      ${checked ? 'bg-green-600' : 'bg-gray-200 dark:bg-gray-700'}
+      ${checked ? 'bg-teal-400' : 'bg-gray-200 dark:bg-gray-700'}
       ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
     `}
   >
@@ -99,10 +99,10 @@ const AlertModal = ({
   if (!isOpen) return null;
 
   const icons = {
-    success: <AlertCircle className="w-12 h-12 text-green-500" />,
+    success: <AlertCircle className="w-12 h-12 text-teal-500" />,
     error: <AlertCircle className="w-12 h-12 text-red-500" />,
     warning: <AlertCircle className="w-12 h-12 text-yellow-500" />,
-    info: <AlertCircle className="w-12 h-12 text-blue-500" />,
+    info: <AlertCircle className="w-12 h-12 text-teal-500" />,
   };
 
   return createPortal(
@@ -143,7 +143,7 @@ const AlertModal = ({
                     onConfirm();
                     onClose();
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-white bg-teal-500 hover:bg-teal-600 rounded-lg transition-colors"
                 >
                   {confirmText}
                 </button>
@@ -151,7 +151,7 @@ const AlertModal = ({
             ) : (
               <button
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium text-white bg-teal-500 hover:bg-teal-600 rounded-lg transition-colors"
               >
                 {confirmText}
               </button>
@@ -450,8 +450,8 @@ export default function AnimeSubscriptionComponent({
   const chipClass = (active: boolean) =>
     `px-2 py-0.5 text-xs rounded-full border transition-colors ${
       active
-        ? 'bg-green-600 text-white border-green-600'
-        : 'bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:border-green-500 hover:text-green-700 dark:hover:text-green-300'
+        ? 'bg-teal-400 text-white border-teal-400'
+        : 'bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:border-teal-500 hover:text-teal-300 dark:hover:text-teal-300'
     }`;
 
   // 保存订阅
@@ -652,7 +652,7 @@ export default function AnimeSubscriptionComponent({
               value={downloadTool}
               onChange={(e) => handleDownloadToolChange(e.target.value as AnimeSubscriptionDownloadTool)}
               disabled={loading}
-              className='min-w-40 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50'
+              className='min-w-40 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-50'
             >
               {downloadToolOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -665,7 +665,7 @@ export default function AnimeSubscriptionComponent({
         <button
           onClick={handleAdd}
           disabled={loading || showAddForm}
-          className='flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:opacity-50'
+          className='flex items-center gap-2 px-4 py-2 bg-teal-400 hover:bg-teal-300 text-white rounded-lg transition-colors disabled:opacity-50'
         >
           <Plus size={16} />
           添加订阅
@@ -673,10 +673,10 @@ export default function AnimeSubscriptionComponent({
       </div>
 
       {/* 说明 */}
-      <div className='bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4'>
+      <div className='bg-teal-500/10 dark:bg-teal-500/15 border border-teal-500/30 dark:border-teal-300 rounded-lg p-4'>
         <div className='flex gap-2'>
-          <AlertCircle className='w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5' />
-          <div className='text-sm text-blue-800 dark:text-blue-200 space-y-1'>
+          <AlertCircle className='w-5 h-5 text-teal-500 dark:text-teal-400 flex-shrink-0 mt-0.5' />
+          <div className='text-sm text-teal-300 dark:text-teal-500/30 space-y-1'>
             <p>• 定时任务会自动检查订阅更新</p>
             <p>• 下载路径：默认「OpenList 离线下载根目录/番剧名称/」，可用订阅里的「覆盖路径」改写父目录（支持「源名@路径」指定备用源）</p>
             <p>
@@ -717,7 +717,7 @@ export default function AnimeSubscriptionComponent({
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder='葬送的芙莉莲'
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 用作 ACG 源搜索词
@@ -733,7 +733,7 @@ export default function AnimeSubscriptionComponent({
                   onClick={handleRecognize}
                   disabled={recognizing}
                   title='按番剧名搜索一次，识别字幕组与字幕形态'
-                  className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-blue-300 dark:border-blue-500/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors disabled:opacity-50'
+                  className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-teal-300 dark:border-teal-500/60 text-teal-500 dark:text-teal-400 hover:bg-teal-500/10 dark:hover:bg-teal-500/15 transition-colors disabled:opacity-50'
                 >
                   {recognizing ? (
                     <Loader2 size={12} className='animate-spin' />
@@ -748,7 +748,7 @@ export default function AnimeSubscriptionComponent({
                 value={formData.filterText}
                 onChange={(e) => setFormData({ ...formData, filterText: e.target.value })}
                 placeholder='喵萌奶茶屋&(简日双语|简日内嵌)'
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 支持 &amp; | ()
@@ -837,7 +837,7 @@ export default function AnimeSubscriptionComponent({
                 value={formData.excludeText}
                 onChange={(e) => setFormData({ ...formData, excludeText: e.target.value })}
                 placeholder='先行|预告|PV'
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 可选；支持 &amp; | ()
@@ -866,7 +866,7 @@ export default function AnimeSubscriptionComponent({
                   onClick={handleTest}
                   disabled={testing}
                   title='按当前表单实际搜索一次，查看能过滤到哪些集数'
-                  className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-blue-300 dark:border-blue-500/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors disabled:opacity-50'
+                  className='flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-teal-300 dark:border-teal-500/60 text-teal-500 dark:text-teal-400 hover:bg-teal-500/10 dark:hover:bg-teal-500/15 transition-colors disabled:opacity-50'
                 >
                   {testing ? (
                     <Loader2 size={12} className='animate-spin' />
@@ -881,7 +881,7 @@ export default function AnimeSubscriptionComponent({
                 value={formData.episodeRegex}
                 onChange={(e) => setFormData({ ...formData, episodeRegex: e.target.value })}
                 placeholder='第(\d{1,3})[话話集]'
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 可选；首个捕获组将作为集数（无捕获组时取整个匹配），留空使用内置规则
@@ -917,7 +917,7 @@ export default function AnimeSubscriptionComponent({
                               key={ep}
                               className={`px-2 py-0.5 text-xs rounded-full border ${
                                 isNew
-                                  ? 'bg-green-600 text-white border-green-600'
+                                  ? 'bg-teal-400 text-white border-teal-400'
                                   : 'bg-gray-50 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-600'
                               }`}
                               title={isNew ? '新集数，会触发下载' : '不大于当前集数，不会下载'}
@@ -979,7 +979,7 @@ export default function AnimeSubscriptionComponent({
                 <select
                   value={formData.source}
                   onChange={(e) => setFormData({ ...formData, source: e.target.value as any })}
-                  className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                  className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
                 >
                   <option value='mikan'>蜜柑 (Mikan)</option>
                   <option value='acgrip'>ACG.RIP</option>
@@ -996,7 +996,7 @@ export default function AnimeSubscriptionComponent({
                   min='0'
                   value={formData.lastEpisode}
                   onChange={(e) => setFormData({ ...formData, lastEpisode: parseInt(e.target.value) || 0 })}
-                  className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                  className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
                 />
                 <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                   已看到第几集
@@ -1012,7 +1012,7 @@ export default function AnimeSubscriptionComponent({
                 onChange={(value) => setFormData({ ...formData, downloadPath: value })}
                 sourceNames={sourceNames}
                 placeholder='/anime'
-                fieldClass='px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                fieldClass='px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 可选；留空用「离线下载目录/番剧名称」，填写后为「该路径/番剧名称」（源按左侧选择，默认主源）
@@ -1063,7 +1063,7 @@ export default function AnimeSubscriptionComponent({
               <button
                 onClick={handleSave}
                 disabled={loading}
-                className='px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2'
+                className='px-4 py-2 rounded-lg bg-teal-400 text-white hover:bg-teal-300 transition-colors disabled:opacity-50 flex items-center gap-2'
               >
                 {loading && <Loader2 size={16} className='animate-spin' />}
                 {editingSubscription ? '更新' : '添加'}
@@ -1092,7 +1092,7 @@ export default function AnimeSubscriptionComponent({
                     <h3 className='text-lg font-medium text-gray-900 dark:text-gray-100'>
                       {sub.title}
                     </h3>
-                    <span className='px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200'>
+                    <span className='px-2 py-0.5 text-xs rounded-full bg-teal-500/15 text-teal-300 dark:bg-teal-500/15 dark:text-teal-500/30'>
                       {sub.source === 'acgrip' ? 'ACG.RIP' : sub.source === 'mikan' ? '蜜柑' : sub.source === 'nyaa' ? 'Nyaa' : '动漫花园'}
                     </span>
                     {sub.onePerEpisode ? (
@@ -1126,7 +1126,7 @@ export default function AnimeSubscriptionComponent({
                   <button
                     onClick={() => handleCheckSubscription(sub.id)}
                     disabled={checkingId === sub.id}
-                    className='p-2 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 rounded-lg transition-colors disabled:opacity-50'
+                    className='p-2 text-teal-500 hover:bg-teal-500/10 dark:text-teal-400 dark:hover:bg-teal-500/15 rounded-lg transition-colors disabled:opacity-50'
                     title='立即检查'
                   >
                     {checkingId === sub.id ? (
@@ -1138,7 +1138,7 @@ export default function AnimeSubscriptionComponent({
                   <button
                     onClick={() => handleEdit(sub)}
                     disabled={loading}
-                    className='p-2 text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20 rounded-lg transition-colors disabled:opacity-50'
+                    className='p-2 text-teal-400 hover:bg-teal-500/10 dark:text-teal-400 dark:hover:bg-teal-500/15 rounded-lg transition-colors disabled:opacity-50'
                     title='编辑'
                   >
                     <svg className='w-[18px] h-[18px]' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
@@ -1164,7 +1164,7 @@ export default function AnimeSubscriptionComponent({
                       {sub.title}
                     </h3>
                     <div className='flex flex-wrap gap-1 mt-1'>
-                      <span className='inline-block px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200'>
+                      <span className='inline-block px-2 py-0.5 text-xs rounded-full bg-teal-500/15 text-teal-300 dark:bg-teal-500/15 dark:text-teal-500/30'>
                         {sub.source === 'acgrip' ? 'ACG.RIP' : sub.source === 'mikan' ? '蜜柑' : sub.source === 'nyaa' ? 'Nyaa' : '动漫花园'}
                       </span>
                       {sub.onePerEpisode ? (
@@ -1202,7 +1202,7 @@ export default function AnimeSubscriptionComponent({
                   <button
                     onClick={() => handleCheckSubscription(sub.id)}
                     disabled={checkingId === sub.id}
-                    className='flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 rounded-lg transition-colors disabled:opacity-50'
+                    className='flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-teal-500 bg-teal-500/10 hover:bg-teal-500/15 dark:text-teal-400 dark:bg-teal-500/15 dark:hover:bg-teal-500/15 rounded-lg transition-colors disabled:opacity-50'
                   >
                     {checkingId === sub.id ? (
                       <>
@@ -1219,7 +1219,7 @@ export default function AnimeSubscriptionComponent({
                   <button
                     onClick={() => handleEdit(sub)}
                     disabled={loading}
-                    className='flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-green-600 bg-green-50 hover:bg-green-100 dark:text-green-400 dark:bg-green-900/20 dark:hover:bg-green-900/30 rounded-lg transition-colors disabled:opacity-50'
+                    className='flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-teal-400 bg-teal-500/10 hover:bg-teal-500/15 dark:text-teal-400 dark:bg-teal-500/15 dark:hover:bg-teal-500/15 rounded-lg transition-colors disabled:opacity-50'
                   >
                     <svg className='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
                       <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z' />

@@ -146,11 +146,11 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
       case 'pending':
         return 'text-gray-500 dark:text-gray-400';
       case 'downloading':
-        return 'text-blue-500 dark:text-blue-400';
+        return 'text-teal-500 dark:text-teal-400';
       case 'paused':
         return 'text-yellow-500 dark:text-yellow-400';
       case 'completed':
-        return 'text-green-500 dark:text-green-400';
+        return 'text-teal-500 dark:text-teal-400';
       case 'error':
         return 'text-red-500 dark:text-red-400';
       default:
@@ -197,7 +197,7 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
                 onClick={() => setViewMode('tasks')}
                 className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
                   viewMode === 'tasks'
-                    ? 'bg-blue-500 text-white'
+                    ? 'bg-teal-500 text-white'
                     : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
                 }`}
               >
@@ -207,7 +207,7 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
                 onClick={() => setViewMode('library')}
                 className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
                   viewMode === 'library'
-                    ? 'bg-blue-500 text-white'
+                    ? 'bg-teal-500 text-white'
                     : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
                 }`}
               >
@@ -230,7 +230,7 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
         <div className='flex-1 overflow-y-auto p-4 space-y-3'>
           {loading ? (
             <div className='flex items-center justify-center h-full'>
-              <div className='animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500'></div>
+              <div className='animate-spin rounded-full h-12 w-12 border-b-2 border-teal-500'></div>
             </div>
           ) : viewMode === 'library' ? (
             // 视频库视图
@@ -296,7 +296,7 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
                         {episodes.map((ep) => (
                           <div
                             key={ep.id}
-                            className='flex items-center gap-1 px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs rounded group'
+                            className='flex items-center gap-1 px-2 py-1 bg-teal-500/15 dark:bg-teal-500/15 text-teal-300 dark:text-teal-400 text-xs rounded group'
                           >
                             <span>第{ep.episodeIndex + 1}集</span>
                             <button
@@ -394,9 +394,9 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           task.status === 'downloading'
-                            ? 'bg-gradient-to-r from-blue-500 to-purple-600 animate-pulse'
+                            ? 'bg-gradient-to-r from-teal-500 to-teal-500 animate-pulse'
                             : task.status === 'completed'
-                            ? 'bg-green-500'
+                            ? 'bg-teal-500'
                             : task.status === 'error'
                             ? 'bg-red-500'
                             : 'bg-gray-400'
@@ -426,7 +426,7 @@ export function OfflineDownloadPanel({ isOpen, onClose }: OfflineDownloadPanelPr
                   {(task.status === 'error' || task.status === 'paused') && (
                     <button
                       onClick={() => handleRetryTask(task.id)}
-                      className='flex items-center gap-1 px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded transition-colors'
+                      className='flex items-center gap-1 px-3 py-1.5 bg-teal-500 hover:bg-teal-500 text-white text-xs font-medium rounded transition-colors'
                     >
                       <svg className='w-4 h-4' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
                         <path

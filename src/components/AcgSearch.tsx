@@ -366,7 +366,7 @@ export default function AcgSearch({
   const healthBadgeClass = (level: MagnetHealthLevel) => {
     switch (level) {
       case 'good':
-        return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
+        return 'bg-teal-500/15 text-teal-300 dark:bg-teal-500/15/40 dark:text-teal-300';
       case 'ok':
         return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200';
       case 'risk':
@@ -531,7 +531,7 @@ export default function AcgSearch({
       return (
         <div className='flex items-center justify-center py-12'>
           <div className='text-center'>
-            <Loader2 className='mx-auto h-8 w-8 animate-spin text-green-600 dark:text-green-400' />
+            <Loader2 className='mx-auto h-8 w-8 animate-spin text-teal-400 dark:text-teal-400' />
             <p className='mt-4 text-sm text-gray-600 dark:text-gray-400'>
               正在搜索动漫资源...
             </p>
@@ -577,7 +577,7 @@ export default function AcgSearch({
             return (
             <div
               key={itemId}
-              className='p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-green-400 dark:hover:border-green-600 transition-colors'
+              className='p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-teal-400 dark:hover:border-teal-400 transition-colors'
             >
               {/* 标题 */}
               <div className='mb-2 font-medium text-gray-900 dark:text-gray-100'>
@@ -638,7 +638,7 @@ export default function AcgSearch({
                 <button
                   onClick={() => handleOpenDownloadDialog(item, index)}
                   disabled={downloadingId === itemId}
-                  className='flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-green-600 text-white text-sm hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+                  className='flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-400 text-white text-sm hover:bg-teal-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
                   title='存到私人影库'
                 >
                   {downloadingId === itemId ? (
@@ -707,7 +707,7 @@ export default function AcgSearch({
           hasMore && (
           <div ref={loadMoreRef} className='flex items-center justify-center py-8'>
             <div className='text-center'>
-              <Loader2 className='mx-auto h-6 w-6 animate-spin text-green-600 dark:text-green-400' />
+              <Loader2 className='mx-auto h-6 w-6 animate-spin text-teal-400 dark:text-teal-400' />
               <p className='mt-2 text-sm text-gray-600 dark:text-gray-400'>
                 加载更多...
               </p>
@@ -727,7 +727,7 @@ export default function AcgSearch({
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder='请输入资源名称'
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
                 autoFocus
               />
               <label className='mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300'>
@@ -736,7 +736,7 @@ export default function AcgSearch({
               <select
                 value={downloadTool}
                 onChange={(e) => setDownloadTool(e.target.value as DownloadTool)}
-                className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               >
                 {downloadToolOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -756,7 +756,7 @@ export default function AcgSearch({
                 value={downloadPath}
                 onChange={(e) => setDownloadPath(e.target.value)}
                 placeholder='留空使用离线下载目录'
-                className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+                className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
               />
               <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
                 可选；最终保存到「该目录/资源名称」
@@ -778,7 +778,7 @@ export default function AcgSearch({
                 <button
                   onClick={handleConfirmDownload}
                   disabled={!customName.trim()}
-                  className='px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+                  className='px-4 py-2 rounded-lg bg-teal-400 text-white hover:bg-teal-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
                 >
                   确定
                 </button>

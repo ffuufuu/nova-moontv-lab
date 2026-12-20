@@ -46,7 +46,7 @@ export default function OpenListSourceSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500'
+        className='mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-teal-500'
       >
         <option value=''>默认（跟随离线下载目录）</option>
         {sources.map((name) => (

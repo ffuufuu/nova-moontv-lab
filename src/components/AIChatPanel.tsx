@@ -347,13 +347,13 @@ export default function AIChatPanel({
               className='flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300'
             >
               {live && status === 'running' ? (
-                <Loader2 size={14} className='animate-spin text-purple-500' />
+                <Loader2 size={14} className='animate-spin text-teal-500' />
               ) : (
                 <span
                   className={
                     status === 'failed'
                       ? 'text-red-500'
-                      : 'text-green-500'
+                      : 'text-teal-500'
                   }
                 >
                   {status === 'failed' ? '✕' : '✓'}
@@ -431,7 +431,7 @@ export default function AIChatPanel({
           <div className='overflow-x-auto'>
             <table className='m-0 min-w-full border-separate border-spacing-0 text-left text-sm'>
               <thead>
-                <tr className='bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-950/40 dark:to-blue-950/40'>
+                <tr className='bg-gradient-to-r from-teal-500/10 to-teal-500/10 dark:from-teal-500/15 dark:to-teal-500/15'>
                 {segment.header.map((cell, cellIndex) => (
                   <th
                     key={cellIndex}
@@ -449,7 +449,7 @@ export default function AIChatPanel({
               {segment.rows.map((row, rowIndex) => (
                 <tr
                   key={rowIndex}
-                  className='transition-colors odd:bg-white even:bg-gray-50/70 hover:bg-purple-50/70 dark:odd:bg-gray-900 dark:even:bg-gray-800/40 dark:hover:bg-purple-950/25'
+                  className='transition-colors odd:bg-white even:bg-gray-50/70 hover:bg-teal-500/10/70 dark:odd:bg-gray-900 dark:even:bg-gray-800/40 dark:hover:bg-teal-500/10'
                 >
                   {row.map((cell, cellIndex) => (
                     <td
@@ -875,7 +875,7 @@ export default function AIChatPanel({
         {/* 头部 */}
         <div className='flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700'>
           <div className='flex items-center gap-3 min-w-0 flex-1'>
-            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-purple-500 flex-shrink-0'>
+            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-teal-500 flex-shrink-0'>
               <Sparkles size={20} className='text-white' />
             </div>
             <div className='min-w-0 flex-1'>
@@ -917,8 +917,8 @@ export default function AIChatPanel({
                   <div
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                       message.role === 'user'
-                        ? 'bg-blue-500'
-                        : 'bg-purple-500'
+                        ? 'bg-teal-500'
+                        : 'bg-teal-500'
                     }`}
                   >
                     {message.role === 'user' ? (
@@ -934,7 +934,7 @@ export default function AIChatPanel({
                   <div
                     className={`rounded-2xl px-4 py-2 ${
                       message.role === 'user'
-                        ? 'bg-blue-500 text-white'
+                        ? 'bg-teal-500 text-white'
                         : 'flex-1 bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-white'
                     }`}
                   >
@@ -957,7 +957,7 @@ export default function AIChatPanel({
                         {isStreaming &&
                           index === messages.length - 1 &&
                           renderToolChain(toolChain, true)}
-                        <div className='prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-p:leading-relaxed prose-pre:bg-gray-800 prose-pre:text-gray-100 dark:prose-pre:bg-gray-900 prose-code:text-purple-600 dark:prose-code:text-purple-400 prose-code:bg-purple-50 dark:prose-code:bg-purple-900/20 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-a:text-inherit dark:prose-a:text-inherit prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 dark:prose-strong:text-white prose-ul:my-2 prose-ol:my-2 prose-li:my-1'>
+                        <div className='prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-p:leading-relaxed prose-pre:bg-gray-800 prose-pre:text-gray-100 dark:prose-pre:bg-gray-900 prose-code:text-teal-500 dark:prose-code:text-teal-400 prose-code:bg-teal-500/10 dark:prose-code:bg-teal-500/15 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-a:text-inherit dark:prose-a:text-inherit prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 dark:prose-strong:text-white prose-ul:my-2 prose-ol:my-2 prose-li:my-1'>
                           {renderAssistantContent(message.content)}
                         </div>
                         {message.error &&
@@ -1015,7 +1015,7 @@ export default function AIChatPanel({
               placeholder={isMobile ? '输入你的问题...' : '输入你的问题... (Shift+Enter换行)'}
               disabled={isStreaming}
               rows={1}
-              className='flex-1 resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 dark:focus:border-purple-400'
+              className='flex-1 resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 dark:focus:border-teal-400'
               style={{
                 minHeight: '48px',
                 maxHeight: '120px',
@@ -1029,7 +1029,7 @@ export default function AIChatPanel({
             <button
               onClick={() => handleSendMessage()}
               disabled={!input.trim() || isStreaming}
-              className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-500 text-white transition-colors hover:bg-purple-600 disabled:cursor-not-allowed disabled:opacity-50'
+              className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white transition-colors hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-50'
             >
               {isStreaming ? (
                 <Loader2 size={20} className='animate-spin' />
@@ -1103,7 +1103,7 @@ export default function AIChatPanel({
         {/* 头部 */}
         <div className='flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700'>
           <div className='flex items-center gap-3 min-w-0 flex-1'>
-            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-purple-500 flex-shrink-0'>
+            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-teal-500 flex-shrink-0'>
               <Sparkles size={20} className='text-white' />
             </div>
             <div className='min-w-0 flex-1'>
@@ -1145,8 +1145,8 @@ export default function AIChatPanel({
                   <div
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                       message.role === 'user'
-                        ? 'bg-blue-500'
-                        : 'bg-purple-500'
+                        ? 'bg-teal-500'
+                        : 'bg-teal-500'
                     }`}
                   >
                     {message.role === 'user' ? (
@@ -1162,7 +1162,7 @@ export default function AIChatPanel({
                   <div
                     className={`rounded-2xl px-4 py-2 ${
                       message.role === 'user'
-                        ? 'bg-blue-500 text-white'
+                        ? 'bg-teal-500 text-white'
                         : 'flex-1 bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-white'
                     }`}
                   >
@@ -1185,7 +1185,7 @@ export default function AIChatPanel({
                         {isStreaming &&
                           index === messages.length - 1 &&
                           renderToolChain(toolChain, true)}
-                        <div className='prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-p:leading-relaxed prose-pre:bg-gray-800 prose-pre:text-gray-100 dark:prose-pre:bg-gray-900 prose-code:text-purple-600 dark:prose-code:text-purple-400 prose-code:bg-purple-50 dark:prose-code:bg-purple-900/20 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-a:text-inherit dark:prose-a:text-inherit prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 dark:prose-strong:text-white prose-ul:my-2 prose-ol:my-2 prose-li:my-1'>
+                        <div className='prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-p:leading-relaxed prose-pre:bg-gray-800 prose-pre:text-gray-100 dark:prose-pre:bg-gray-900 prose-code:text-teal-500 dark:prose-code:text-teal-400 prose-code:bg-teal-500/10 dark:prose-code:bg-teal-500/15 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-a:text-inherit dark:prose-a:text-inherit prose-a:no-underline hover:prose-a:underline prose-strong:text-gray-900 dark:prose-strong:text-white prose-ul:my-2 prose-ol:my-2 prose-li:my-1'>
                           {renderAssistantContent(message.content)}
                         </div>
                         {message.error &&
@@ -1243,7 +1243,7 @@ export default function AIChatPanel({
               placeholder={isMobile ? '输入你的问题...' : '输入你的问题... (Shift+Enter换行)'}
               disabled={isStreaming}
               rows={1}
-              className='flex-1 resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 dark:focus:border-purple-400'
+              className='flex-1 resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 dark:focus:border-teal-400'
               style={{
                 minHeight: '48px',
                 maxHeight: '120px',
@@ -1257,7 +1257,7 @@ export default function AIChatPanel({
             <button
               onClick={() => handleSendMessage()}
               disabled={!input.trim() || isStreaming}
-              className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-500 text-white transition-colors hover:bg-purple-600 disabled:cursor-not-allowed disabled:opacity-50'
+              className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white transition-colors hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-50'
             >
               {isStreaming ? (
                 <Loader2 size={20} className='animate-spin' />

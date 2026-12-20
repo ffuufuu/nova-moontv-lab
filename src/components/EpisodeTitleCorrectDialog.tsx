@@ -292,7 +292,7 @@ export default function EpisodeTitleCorrectDialog({
                         Number.isFinite(v) && v > 1 ? v : undefined,
                     });
                   }}
-                  className='w-28 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                  className='w-28 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
                 />
                 {totalEpisodes > 0 && (
                   <p className='text-xs text-gray-400 dark:text-gray-500'>
@@ -327,7 +327,7 @@ function SwitchButton({
       disabled={disabled}
       onClick={onClick}
       className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${
-        checked ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+        checked ? 'bg-teal-500' : 'bg-gray-300 dark:bg-gray-600'
       } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
     >
       <span
@@ -374,7 +374,7 @@ function TmdbSearchArea({
       <div>
         <button
           onClick={onBack}
-          className='mb-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400'
+          className='mb-2 text-sm text-teal-500 hover:text-teal-600 dark:text-teal-400'
         >
           ← 返回搜索结果
         </button>
@@ -416,12 +416,12 @@ function TmdbSearchArea({
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onSearch()}
           placeholder='搜索剧名'
-          className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+          className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-teal-500 focus:border-transparent'
         />
         <button
           onClick={onSearch}
           disabled={searching}
-          className='px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:bg-gray-400 flex items-center'
+          className='px-3 py-2 bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors disabled:bg-gray-400 flex items-center'
         >
           <Search className='w-4 h-4' />
         </button>
