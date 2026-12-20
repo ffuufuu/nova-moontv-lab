@@ -16,6 +16,7 @@ import {
   SPINE_TAB_ACTIVE,
   SPINE_TAB_IDLE,
 } from '@/components/media/library';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu } from '@/components/UserMenu';
 
 export interface MediaShellTab {
@@ -131,7 +132,9 @@ export default function MediaShell({
                   );
                 })}
               </nav>
-              <div className='ml-auto hidden shrink-0 items-center gap-2 md:flex lg:ml-0'>                <UserMenu />
+              <div className='ml-auto hidden shrink-0 items-center gap-2 md:flex lg:ml-0'>
+                <ThemeToggle />
+                <UserMenu />
               </div>
             </>
           )}

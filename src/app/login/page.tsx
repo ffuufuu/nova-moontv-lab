@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { CURRENT_VERSION } from '@/lib/version';
 
 import { useSite } from '@/components/SiteProvider';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 // 版本显示组件（只显示当前版本号，仓库冻结后不再比对上游）
 function VersionDisplay() {
@@ -303,6 +304,9 @@ function LoginPageClient() {
         backgroundRepeat: 'no-repeat'
       } : undefined}
     >
+      <div className='absolute top-4 right-4'>
+        <ThemeToggle />
+      </div>
       <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-zinc-900/85 via-zinc-900/65 to-zinc-900/45 shadow-2xl p-10 border border-white/10'>
         <h1 className='text-teal-400 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
           {siteName}
